@@ -724,7 +724,81 @@
     .sm-reveal { flex-wrap:wrap; }
     .sm-next { margin-left:0; width:100%; }
   }
+  /* ── v2 (12/07): additions to Main Results and Ablation Study ── */
+  /* explanatory text uses the page's body style (same as Method and Takeaways) */
+  .ab-notes { gap:8px; margin-top:16px; font-size:clamp(0.92rem,0.95vw,1.15rem); color:#374151; line-height:1.5; }
+  .ab-notes li > span:last-child { text-wrap:wrap; }
+  .ab-notes b { color:#111; }
+  .ab-story { font-size:clamp(0.92rem,0.95vw,1.15rem); line-height:1.5; }
+  .ab-bar.x i { background:repeating-linear-gradient(135deg,#c3c8cf 0 4px,#e3e6ea 4px 8px); }
+  .ab-bar.x em { color:#6b7280; }
+  .ab-legend { flex-wrap:wrap; row-gap:4px; }
+  .ab-legend i.ab-sw-x { background:repeating-linear-gradient(135deg,#c3c8cf 0 3px,#e3e6ea 3px 6px); }
+  .ab-legend-d { color:#6b7280; }
+  /* Robot only: hollow bar (no human data in post-training) */
+  .ab-bar.r i, .ab-legend i.ab-sw-r { background:#fff; box-shadow:inset 0 0 0 1.5px #9ca3af; }
+  .ab-bar.r em { color:#6b7280; }
+  .ab-tlegend { margin:8px 0 0; }
+  /* Ablation Study parts (12/07): one heading per part, a divider and room between parts */
+  .ab-h { font-size:clamp(1.05rem,1.2vw,1.3rem); font-weight:700; color:#111; line-height:1.35; margin:0; }
+  .ab-h::before { content:''; display:inline-block; width:4px; height:.95em; border-radius:2px; background:#187fc2; margin-right:10px; vertical-align:-.12em; }
+  #ablation > .ab-h { margin-top:18px; }
+  .ab-h + .ab-lead { margin-top:6px; }
+  .ab-part { margin-top:60px; padding-top:44px; border-top:1px solid #e5e7eb; }
+  .ab-more { margin-top:60px; padding:24px 28px 22px; background:#f8fafc; border:1.5px solid #e5e7eb; border-radius:16px; }
+  .ab-more .ab-notes { margin-top:12px; }
+  @media (max-width:560px) { .ab-part { margin-top:44px; padding-top:32px; } .ab-more { margin-top:44px; padding:18px 16px; } }
+  .ab-tlegend svg { display:inline-block; width:26px; height:10px; margin:0 6px 0 0; vertical-align:-1px; overflow:visible; }
+
+  .ab-stage { padding:20px 22px; margin-top:18px; }
+  .ab-stage h4 { margin:0 0 4px; font-size:1rem; font-weight:800; color:#111; }
+  .sa-row { display:grid; grid-template-columns:250px minmax(0,1fr) 70px; gap:6px 16px; align-items:center; padding:12px 0; border-bottom:1px solid #e5e7eb; }
+  .sa-row:last-child { border-bottom:none; }
+  .sa-bar { position:relative; height:20px; border-radius:10px; background:#f1f3f5; }
+  .sa-bar i { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:10px; transition:width .8s cubic-bezier(.34,1.56,.64,1); }
+  .sa-bar em { position:absolute; top:50%; left:8px; transform:translateY(-50%); font-style:normal; font-size:.8rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; opacity:0; transition:left .8s cubic-bezier(.34,1.56,.64,1), opacity .3s .5s; }
+  .sa-bar em.vis { opacity:1; }
+  .sa-row.ref .sa-bar i { background:#b8bec7; }
+  .sa-row.ref em { color:#4b5563; }
+  .sa-row.stage .sa-bar i { background:#a9cfeb; }
+  .sa-row.stage em { color:#1B6CA8; }
+  .sa-row.key .sa-bar i { background:#5fa3d6; }
+  .sa-row.key em { color:#1B6CA8; }
+  .sa-row.sim .sa-bar i { background:#187fc2; }
+  .sa-name { font-weight:700; font-size:.92rem; color:#111; text-wrap:balance; }
+  .sa-name small { display:block; font-weight:500; font-size:.72rem; color:#6b7280; }
+  .sa-row.sim em, .sa-row.sim .sa-name { color:#187fc2; }
+  .sa-chip { justify-self:end; }
+  @media (max-width:900px) {
+    .sa-row { grid-template-columns:minmax(0,1fr) 62px; grid-template-areas:"name name" "bar chip"; gap:6px 10px; }
+    .sa-name { grid-area:name; } .sa-bar { grid-area:bar; } .sa-chip { grid-area:chip; }
+    .sa-name small { display:inline; margin-left:6px; }
+  }
+  .xr-rollout-note { font-size:.82rem; color:#6b7280; line-height:1.6; margin:14px 0 0; }
+  /* ── Hero (12/07): the video alone first; title, authors and buttons fade in as the reader scrolls ── */
+  .hero { display:block; height:180vh; height:180svh; min-height:0; overflow:visible; --hero-p:1; --hero-fit:1; }
+  .hero-js .hero { --hero-p:0; }
+  .hero-stage { position:sticky; top:0; height:100vh; height:100svh; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .hero .overlay { opacity:var(--hero-p); }
+  .hero .content { padding:20px 24px; opacity:var(--hero-p); transform:translateY(calc((1 - var(--hero-p)) * 28px)) scale(var(--hero-fit)); pointer-events:none; }
+  .hero.hero-shown .content { pointer-events:auto; }
+  .scrollcue { animation:none; bottom:3vh; gap:8px; color:#fff; opacity:calc(1 - var(--hero-p) * 3); }
+  .hero.hero-shown .scrollcue { pointer-events:none; }
+  .scrollcue-text { font-size:clamp(.72rem,.8vw,1rem); font-weight:600; letter-spacing:.32em; padding-left:.32em; text-transform:uppercase; white-space:nowrap;
+    text-shadow:0 1px 3px rgba(0,0,0,.6), 0 0 16px rgba(0,0,0,.5); }
+  .scrollcue-arrow { font-size:clamp(.9rem,1.1vw,1.4rem); opacity:.85; text-shadow:0 1px 6px rgba(0,0,0,.5); animation:hero-cue-bounce 2.2s ease-in-out infinite; }
+  @keyframes hero-cue-bounce { 0%,100% { transform:translateY(0); } 50% { transform:translateY(.6vh); } }
+  /* a soft shade right behind the cue keeps it readable over bright frames */
+  .scrollcue::before { content:''; position:absolute; inset:-20px -44px -16px; z-index:-1; pointer-events:none;
+    background:radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,.28) 60%, rgba(0,0,0,0)); }
+  .scrollcue-arrow { text-shadow:0 0 2px rgba(0,0,0,.7), 0 1px 6px rgba(0,0,0,.6); }
+  @media (max-width:720px) { .hero .content { padding:12px 16px; } }
+  @media (prefers-reduced-motion:reduce) {
+    .hero .content { transform:scale(var(--hero-fit)); }
+    .scrollcue-arrow { animation:none; }
+  }
 </style>
+<script>document.documentElement.classList.add('hero-js');</script>
 </head>
 <body>
 
@@ -770,6 +844,7 @@
 
   <!-- ===== 1 · HERO ===== -->
   <section class="hero" id="hero">
+   <div class="hero-stage">
     <video autoplay loop muted playsinline>
       <source src="static/videos/hero-grid.mp4" type="video/mp4">
     </video>
@@ -815,7 +890,8 @@
       <a href="#" class="disabled"><span style="font-size:1.1em;">🤗</span> Hugging Face</a>
     </div>
     </div>
-    <div class="scrollcue">▼</div>
+    <div class="scrollcue" role="button" tabindex="0" aria-label="Scroll to explore"><span class="scrollcue-text">Scroll to explore</span><span class="scrollcue-arrow">▼</span></div>
+   </div>
   </section>
 
   <!-- ===== 2 · DEMO ===== -->
@@ -836,7 +912,7 @@
   <section class="section abstract" id="abstract">
     <div class="wrap reveal">
       <p class="sec-title" id="abstract-anchor">Abstract</p>
-      <p>Recent years have witnessed an explosive trend of scaling ego-centric human videos for robot manipulation, yet it remains unclear which data actually benefits dexterous manipulation. We present <b><span class="hl-yellow">SiMDex</span></b>, a <b><u><span class="hl-yellow">si</span></u></b>milarity-based data <b><u><span class="hl-yellow">m</span></u></b>ining framework that casts human data selection for VLA post-training in <b><u><span class="hl-yellow">dex</span></u></b>terous manipulation as a <b>recommendation problem</b>. For each robot demonstration, SiMDex runs a three-stage recall–ranking–re-ranking cascade over ~32M egocentric human samples: recall and ranking select a task-relevant subset in a morphology-agnostic action space, and re-ranking verifies it on pixels, with no change to VLA architecture or training. Against a strong baseline trained with an equal amount of randomly sampled human data, SiMDex uses only <b>~1.49M mined samples (&lt;5% of the pool)</b> yet improves the overall success rate <b>from 47.7% to 61.7%</b>—showing that <b>selective curation outperforms indiscriminate data&nbsp;mixing</b>.</p>
+      <p>Recent years have witnessed an explosive trend of scaling ego-centric human videos for robot manipulation, yet it remains unclear which data actually benefits dexterous manipulation. We present <b><span class="hl-yellow">SiMDex</span></b>, a <b><u><span class="hl-yellow">si</span></u></b>milarity-based data <b><u><span class="hl-yellow">m</span></u></b>ining framework that casts human data selection for VLA post-training in <b><u><span class="hl-yellow">dex</span></u></b>terous manipulation as a <b>recommendation problem</b>. For each robot demonstration, SiMDex runs a recall–ranking–re-ranking cascade over ~32M egocentric human samples: two stages, recall and ranking, select a task-relevant subset in a morphology-agnostic action space, and re-ranking verifies it on pixels, with no change to VLA architecture or training. Against a strong baseline trained with an equal amount of randomly sampled human data, SiMDex uses only <b>~1.49M mined samples (&lt;5% of the pool)</b> yet improves the overall success rate <b>from 47.7% to 61.7%</b>—showing that <b>selective curation outperforms indiscriminate data&nbsp;mixing</b>.</p>
     </div>
   </section>
 
@@ -1145,6 +1221,14 @@
           <div class="exp-overall-label">Overall Success Rate</div>
           <div class="exp-race-rows">
             <div class="exp-race-row">
+              <span class="exp-race-name">GR-Dexter*</span>
+              <div class="exp-race-track">
+                <div class="exp-race-fill" id="exp-race-grds" style="width:0%;background:#d1d5db;"></div>
+              </div>
+              <span class="exp-race-num" id="exp-race-num-grds">0.0%</span>
+              <div class="exp-race-delta" style="visibility:hidden;pointer-events:none;" aria-hidden="true">+14.0%</div>
+            </div>
+            <div class="exp-race-row">
               <span class="exp-race-name">GR-Dexter</span>
               <div class="exp-race-track">
                 <div class="exp-race-fill" id="exp-race-grd" style="width:0%;background:#9ca3af;"></div>
@@ -1162,38 +1246,72 @@
             </div>
           </div>
         </div>
+        <ul class="ab-notes">
+          <li><span>▶</span><span><b>Baselines.</b> GR-Dexter is the same model trained with an equal amount of randomly sampled human data. GR-Dexter* is trained on a fixed random subset of the same size as the mined set (~1.49M samples).</span></li>
+          <li><span>▶</span><span><b>The +14.0 gain is significant.</b> Over 30 pairs of trials that share task, layout and round, a two-sided paired permutation test gives p&nbsp;=&nbsp;0.022.</span></li>
+          <li><span>▶</span><span><b>For context.</b> Post-trained on robot data alone, the same model scores 52.8% with the same training steps, and 43.7% when it sees the robot data as many times as GR-Dexter and SiMDex do. GR-Dexter lies between the two, while SiMDex is above both (paper, App.&nbsp;F.1).</span></li>
+        </ul>
       </div>
 
 
       <!-- ── Ablation Study ── -->
       <p class="sub-title reveal" id="exp-ablation" style="margin-top:36px;">Ablation Study</p>
       <div id="ablation">
-        <p class="ab-lead"><b>What if the robot had less data?</b> Turn the robot-data budget from about 3 hours to about 25 hours of teleoperation. The mined human data stays fixed at ~1.49M samples. Watch where SiMDex helps most.</p>
+        <p class="ab-h">What if the robot had less data?</p>
+        <p class="ab-lead">Turn the robot-data budget from about 3 hours to about 25 hours of teleoperation. The mined human data stays fixed at ~1.49M samples. Watch where SiMDex helps most.</p>
         <div class="ab-card ab-dial">
           <div class="ab-stops" id="ab-stops" role="group" aria-label="Robot-data budget"><div class="ab-fill" id="ab-fill"></div></div>
           <div class="ab-data">
             <span class="ab-lbl">🤖 Robot data</span><div class="ab-track robot"><i id="ab-robot-bar"></i></div>
             <span class="ab-val" id="ab-robot-val"></span>
             <span class="ab-lbl">🖐 Mined human data</span><div class="ab-track human"><i id="ab-human-bar"></i></div>
-            <span class="ab-val">~1.49M samples at every budget, mined once with the 1× anchors</span>
+            <span class="ab-val">~1.49M samples at every budget, mined once with the 1× anchors · both bars use the same scale</span>
           </div>
         </div>
         <div class="ab-main">
           <div class="ab-card ab-results">
             <h4>Success rate at <span id="ab-res-budget">0.5×</span></h4>
-            <div class="ab-legend"><span><i style="background:#b8bec7"></i>GR-Dexter</span><span><i style="background:#187fc2"></i>SiMDex (Ours)</span></div>
+            <div class="ab-legend"><span><i class="ab-sw-r"></i>Robot only</span><span><i class="ab-sw-x"></i>GR-Dexter*</span><span><i style="background:#b8bec7"></i>GR-Dexter</span><span><i style="background:#187fc2"></i>SiMDex (Ours)</span><span class="ab-legend-d">Δ = SiMDex − GR-Dexter</span></div>
             <div id="ab-rows"></div>
           </div>
           <div class="ab-card ab-trend">
             <h4>Overall SR across budgets</h4>
             <svg id="ab-trend" role="img" aria-label="Overall success rate across robot-data budgets"></svg>
+            <div class="ab-legend ab-tlegend"><span><svg viewBox="0 0 26 10" aria-hidden="true"><line x1="2" y1="5" x2="24" y2="5" stroke="#c9ced5" stroke-width="1.6"/><circle cx="13" cy="5" r="3" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/></svg>Robot only</span><span><svg viewBox="0 0 26 10" aria-hidden="true"><line x1="2" y1="5" x2="24" y2="5" stroke="#c3c8cf" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/><circle cx="13" cy="5" r="3" fill="#c3c8cf"/></svg>GR-Dexter*</span><span><svg viewBox="0 0 26 10" aria-hidden="true"><line x1="0" y1="5" x2="26" y2="5" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 4"/><circle cx="13" cy="5" r="3.2" fill="#9ca3af"/></svg>GR-Dexter</span><span><svg viewBox="0 0 26 10" aria-hidden="true"><line x1="2" y1="5" x2="24" y2="5" stroke="#1B6CA8" stroke-width="2.6"/><circle cx="13" cy="5" r="3.6" fill="#1B6CA8"/></svg>SiMDex (Ours)</span></div>
             <div class="ab-story" id="ab-story"></div>
           </div>
         </div>
         <ul class="ab-notes">
-          <li><span>▶</span><span>All results use one round of five trials per task; the 1× column is the first of the two rounds in Main Results, so it differs from 47.7%&nbsp;→&nbsp;61.7% there.</span></li>
+          <li><span>▶</span><span><b>Pooled over the four budgets</b>, SiMDex is ahead of GR-Dexter by <b>+11.1</b> (p&nbsp;&lt;&nbsp;0.01) and of GR-Dexter* by <b>+17.8</b> (p&nbsp;&lt;&nbsp;0.0001).</span></li>
+          <li><span>▶</span><span><b>Robot only</b> is the same model post-trained on robot data alone, seeing the robot data as many times as the other three runs at each budget. SiMDex is above it at every budget and on every task (paper, App.&nbsp;F.1).</span></li>
+          <li><span>▶</span><span>Each budget uses one round of five trials per task. At 1×, GR-Dexter*, GR-Dexter and SiMDex use both rounds, as in Main Results, and Robot only uses one.</span></li>
           <li><span>▶</span><span>With a single round per point, per-task differences at a single budget are indicative only.</span></li>
           <li><span>▶</span><span>Hours are 30 fps conversions of the sample counts, for intuition only.</span></li>
+        </ul>
+      </div>
+      <div id="stage-ablation" class="ab-part">
+        <p class="ab-h">Which stage drives the gain?</p>
+        <p class="ab-lead">The same model is post-trained at 1× on the output of the cascade up to each stage.</p>
+        <div class="ab-card ab-stage">
+          <h4>Overall success rate</h4>
+          <div id="st-rows"></div>
+        </div>
+        <ul class="ab-notes">
+          <li><span>▶</span><span><b>Language and initial pose are not enough.</b> Recall alone is no better than GR-Dexter (40.6 vs. 47.7, p&nbsp;=&nbsp;0.44).</span></li>
+          <li><span>▶</span><span><b>Hand-motion ranking drives the gain.</b> Adding Ranking lifts the overall success rate from 40.6 to 58.3 (+17.7, p&nbsp;=&nbsp;0.017).</span></li>
+          <li><span>▶</span><span><b>Optical flow serves verification, not selection.</b> As a filter, Re-ranking does not change the overall success rate significantly (61.9 vs. 58.3, p&nbsp;=&nbsp;0.73).</span></li>
+          <li><span>▶</span><span><b>Setup.</b> The three stage rows keep the top 50 samples per anchor, with fewer anchors than Main Results, the same training steps and the same 1:1 mixture. The GR-Dexter and SiMDex rows are the Main Results values.</span></li>
+        </ul>
+      </div>
+      <div id="more-in-paper" class="ab-more">
+        <p class="ab-h">More in the paper</p>
+        <p class="ab-lead">Further analyses are in the appendix of the <a href="https://arxiv.org/abs/2608.04196" target="_blank" rel="noopener" style="color:#187fc2;text-decoration:underline;text-underline-offset:3px;">paper</a>:</p>
+        <ul class="ab-notes">
+          <li><span>▶</span><span><b>Diversity of the mined set</b>: App.&nbsp;C.1.</span></li>
+          <li><span>▶</span><span><b>Per-trial scores</b> and the paired-test procedure: App.&nbsp;E.5.</span></li>
+          <li><span>▶</span><span><b>Per-task paired tests</b> pooled over the four budgets, and a closer look at Drill: App.&nbsp;F.1.</span></li>
+          <li><span>▶</span><span><b>Stage-entry counts</b>, showing how far each policy gets in each task: App.&nbsp;F.2.</span></li>
+          <li><span>▶</span><span><b>Stage-wise ablation per task</b>, and smaller mined sets: App.&nbsp;G.</span></li>
         </ul>
       </div>
     </div>
@@ -1272,6 +1390,7 @@
         </div>
         <div class="eval-video-grid" id="ro-single-grid" style="margin-top:8px;"></div>
       </div>
+      <ul class="ab-notes"><li><span>▶</span><span>Qualitative rollouts for illustration; scored results are in Experiments above. The SiMDex Flick Wheel clip is an additional rollout recorded outside the scored trials, shown to illustrate the behavior rather than typical performance (paper, App. F.3).</span></li></ul>
     </div>
   </section>
 
@@ -1291,11 +1410,15 @@
         </li>
         <li class="reveal" style="display:flex;gap:10px;">
           <span style="color:#187fc2;font-size:0.8em;margin-top:0.28em;flex-shrink:0;">▶</span>
-          <span style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.65;"><b>Relevance is atomic, not semantic.</b> Retrieved human clips need not perform the same task as the robot — they only need to match at the atomic action level of a training window (~1s for a VLA). This is why a wildly heterogeneous human pool becomes an asset rather than noise: the same twisting or grasping motion recurs across cooking, assembly, and play, even when the activities share nothing. Human video is valuable not for doing the same thing, but for sharing transferable action atoms.</span>
+          <span style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.65;"><b>Relevance lies in motion, not labels.</b> A robot clip and the human clip mined for it can differ in embodiment, scene and activity, yet share the motion itself: a pinch, a wrist twist, or a hand-over. Labels can mislead: grasps mined for a sub-task come from recordings of other activities, so a pool that looks unrelated by its labels can still hold the motion the robot needs.</span>
         </li>
         <li class="reveal" style="display:flex;gap:10px;">
           <span style="color:#187fc2;font-size:0.8em;margin-top:0.28em;flex-shrink:0;">▶</span>
           <span style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.65;"><b>For dexterity, grade the stages, not just the outcome.</b> Binary success alone collapses a rich, multi-step skill into a single bit. Scoring each sub-stage separately — grasp, align, twist, place — reveals where a policy succeeds or breaks down, exposes gains that a pass/fail metric would hide, and gives a far more faithful measure of dexterous ability.</span>
+        </li>
+        <li class="reveal" style="display:flex;gap:10px;">
+          <span style="color:#187fc2;font-size:0.8em;margin-top:0.28em;flex-shrink:0;">▶</span>
+          <span style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.65;"><b>Rank by motion, verify with pixels.</b> Ranking by hand motion drives the gain, while optical flow is best kept for verifying retrieval rather than selecting data.</span>
         </li>
       </ul>
       <p class="reveal" style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#6b7280;line-height:1.65;font-style:italic;border-left:3px solid #e5e7eb;padding-left:16px;margin:0;"><b style="font-style:normal;color:#374151;">Still a long road ahead.</b> SiMDex is an early step toward robots that acquire new skills by retrieving human experience — not a finished solution. Much remains to be done.</p>
@@ -1331,7 +1454,7 @@
     <div class="wrap">
       <hr style="border:none;border-top:1px solid #e5e7eb;margin-bottom:48px;">
       <p style="font-size:clamp(1.1rem,1.3vw,1.4rem);font-weight:600;color:#111;margin-bottom:16px;">Acknowledgement</p>
-      <p style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.75;">We thank the <b>Bytedance Seed</b> team for their generous support of the dexterous manipulation platform used in this project and for validating my key ideas. We also thank all co-authors for their insightful discussions throughout the development of SiMDex.</p>
+      <p style="font-size:clamp(0.92rem,0.95vw,1.15rem);color:#374151;line-height:1.75;">We thank the <b>ByteDance Seed</b> team for their generous support of the dexterous manipulation platform used in this project. We also thank all co-authors for their insightful discussions throughout the development of SiMDex.</p>
     </div>
   </section>
 
@@ -1638,6 +1761,7 @@
         label:'Drill', max:3,
         subtasks:['Grasp','Assem.','Drill'],
         grd:{ scores:[0.80,0.80,0.33], std:[0.00,0.00,0.00], sr:64.5 },
+        grds:{ scores:[0.43,0.40,0.10], sr:31.1 },
         sim:{ scores:[0.73,0.63,0.27], std:[0.10,0.33,0.28], sr:54.5 },
         delta:[-0.07,-0.17,-0.07],
       },
@@ -1645,6 +1769,7 @@
         label:'Flick Wheel', max:3,
         subtasks:['Grasp','Twist','Flick'],
         grd:{ scores:[0.60,0.13,0.00], std:[0.14,0.19,0.00], sr:24.5 },
+        grds:{ scores:[0.65,0.27,0.05], sr:32.2 },
         sim:{ scores:[0.85,0.47,0.10], std:[0.07,0.09,0.00], sr:47.2 },
         delta:[0.25,0.33,0.10],
       },
@@ -1652,12 +1777,13 @@
         label:'Pick & Place', max:4,
         subtasks:['Obj. 1','Obj. 2','Obj. 3','Obj. 4'],
         grd:{ scores:[0.30,0.67,0.53,0.67], std:[0.05,0.09,0.09,0.09], sr:54.0 },
+        grds:{ scores:[0.26,0.70,0.50,0.57], sr:50.7 },
         sim:{ scores:[0.67,0.87,0.97,0.83], std:[0.19,0.00,0.05,0.05], sr:83.3 },
         delta:[0.37,0.20,0.44,0.17],
       }
     };
     // Overall SR (%) as reported in the paper, not recomputed from the per-task values
-    const EXP_OVERALL_SR = { grd:47.7, sim:61.7 };
+    const EXP_OVERALL_SR = { grds:38.0, grd:47.7, sim:61.7 };
 
 
 
@@ -1669,11 +1795,11 @@
     const MOBILE_MQ = window.matchMedia('(max-width:720px)');
     const EXP_GROUPS = [
       { key:'drill', label:'Drill',        bg:'rgba(27,108,168,.07)',   simColor:'#1B6CA8', grdColor:'#8FB8D8', flex:3,
-        subtasks: EXP_MAIN.drill.subtasks, grd: EXP_MAIN.drill.grd.scores, sim: EXP_MAIN.drill.sim.scores, delta: EXP_MAIN.drill.delta },
+        subtasks: EXP_MAIN.drill.subtasks, grds: EXP_MAIN.drill.grds.scores, grd: EXP_MAIN.drill.grd.scores, sim: EXP_MAIN.drill.sim.scores, delta: EXP_MAIN.drill.delta },
       { key:'flick', label:'Flick Wheel',  bg:'rgba(160,140,110,.06)',  simColor:'#C08000', grdColor:'#C9A86A', flex:3,
-        subtasks: EXP_MAIN.flick.subtasks, grd: EXP_MAIN.flick.grd.scores, sim: EXP_MAIN.flick.sim.scores, delta: EXP_MAIN.flick.delta },
+        subtasks: EXP_MAIN.flick.subtasks, grds: EXP_MAIN.flick.grds.scores, grd: EXP_MAIN.flick.grd.scores, sim: EXP_MAIN.flick.sim.scores, delta: EXP_MAIN.flick.delta },
       { key:'pick',  label:'Pick & Place', bg:'rgba(61,122,87,.07)',    simColor:'#3D7A57', grdColor:'#85B89A', flex:4,
-        subtasks: EXP_MAIN.pick.subtasks,  grd: EXP_MAIN.pick.grd.scores,  sim: EXP_MAIN.pick.sim.scores,  delta: EXP_MAIN.pick.delta },
+        subtasks: EXP_MAIN.pick.subtasks,  grds: EXP_MAIN.pick.grds.scores,  grd: EXP_MAIN.pick.grd.scores,  sim: EXP_MAIN.pick.sim.scores,  delta: EXP_MAIN.pick.delta },
     ];
 
     function animateExpBars(){
@@ -1711,6 +1837,7 @@
         }
         requestAnimationFrame(tick);
       }
+      countUp(document.getElementById('exp-race-num-grds'), document.getElementById('exp-race-grds'), EXP_OVERALL_SR.grds, false, 0);
       countUp(document.getElementById('exp-race-num-grd'), document.getElementById('exp-race-grd'), grdSR, false, 0);
       countUp(document.getElementById('exp-race-num-sim'), document.getElementById('exp-race-sim'), simSR, true, 500);
     }
@@ -1727,14 +1854,19 @@
       const sepHtml = `<div style="width:1px;align-self:stretch;border-left:2px dashed #d1d5db;margin:0 4px;flex-shrink:0;"></div>`;
       const groupHtml = g => {
         const pairs = g.subtasks.map((s,i)=>{
+          const xh = Math.round(g.grds[i] * barScale);
           const gh = Math.round(g.grd[i] * barScale);
           const sh = Math.round(g.sim[i] * barScale);
           const delta = g.delta[i];
           const dSign = delta >= 0 ? '+' : '';
           const dColor = delta > 0.005 ? '#16a34a' : delta < -0.005 ? '#dc2626' : '#6b7280';
           return `<div class="exp-sub-item" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;z-index:1;">
-            <div style="display:flex;align-items:flex-end;gap:3px;width:100%;min-width:0;padding:0 18%;position:relative;">
+            <div style="display:flex;align-items:flex-end;gap:3px;width:100%;min-width:0;padding:0 7%;position:relative;">
               <div class="exp-delta-hover" style="color:${dColor};border-color:${dColor};">${dSign}${delta.toFixed(2)}</div>
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;">
+                ${g.grds[i]>0?`<span class="exp-bval" style="color:#8b929b;">${g.grds[i].toFixed(2)}</span>`:''}
+                <div class="exp-chart-bar grds" data-h="${xh}" style="width:100%;background:repeating-linear-gradient(135deg,#c3c8cf 0 4px,#e3e6ea 4px 8px);"></div>
+              </div>
               <div style="flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;">
                 ${g.grd[i]>0?`<span class="exp-bval" style="color:${g.grdColor};">${g.grd[i].toFixed(2)}</span>`:''}
                 <div class="exp-chart-bar grd" data-h="${gh}" style="width:100%;background:${g.grdColor};"></div>
@@ -1778,7 +1910,7 @@
               </div>
               ${g.label}
             </div>`).join('')}
-          <div style="margin-left:6px;font-size:.8rem;font-weight:600;color:#374151;">Light = GR-Dexter &nbsp;·&nbsp; Dark = SiMDex (Ours)</div>
+          <div style="margin-left:6px;font-size:.8rem;font-weight:600;color:#374151;"><span style="display:inline-block;width:11px;height:11px;border-radius:2px;background:repeating-linear-gradient(135deg,#c3c8cf 0 3px,#e3e6ea 3px 6px);vertical-align:-1px;margin-right:5px;"></span>Striped = GR-Dexter* &nbsp;·&nbsp; Light = GR-Dexter &nbsp;·&nbsp; Dark = SiMDex (Ours)</div>
         </div>
         ${mobile ? EXP_GROUPS.map(g=>`<div class="exp-chart-block">${chartHtml([g])}</div>`).join('') : chartHtml(EXP_GROUPS)}`;
 
@@ -2315,23 +2447,25 @@
       if (!root) return;
       const $ = id => document.getElementById(id);
       const B = [
-        { x:'0.25×', h:'~3.1 h',  n:'≈0.34M samples · 20K steps', hrs:3.1 },
-        { x:'0.5×',  h:'~6.2 h',  n:'≈0.68M samples · 40K steps', hrs:6.2 },
-        { x:'1×',    h:'~12.4 h', n:'≈1.35M samples · 40K steps', hrs:12.4 },
-        { x:'2×',    h:'~24.9 h', n:'≈2.71M samples · 40K steps', hrs:24.9 },
+        { x:'0.25×', h:'~3.1 h',  n:'≈0.34M samples', hrs:3.1 },
+        { x:'0.5×',  h:'~6.2 h',  n:'≈0.68M samples', hrs:6.2 },
+        { x:'1×',    h:'~12.4 h', n:'≈1.35M samples', hrs:12.4 },
+        { x:'2×',    h:'~24.9 h', n:'≈2.71M samples', hrs:24.9 },
       ];
-      // Success rate (%) per robot-data budget, and Δ exactly as printed in the paper
+      // Success rate (%) per robot-data budget: paper App. F, equal-size table (1× = both rounds, as in Table 1).
+      // r = Robot only, same passes (App. F.1; one round at every budget, also at 1×)
+      // x = GR-Dexter*, g = GR-Dexter, s = SiMDex; Δ = SiMDex − GR-Dexter exactly as printed in the paper
       const R = {
-        overall: { name:'Overall',          sub:'mean of 3 tasks', g:[29.4,40.9,45.3,50.9], s:[36.2,58.2,58.5,57.0], d:[6.8,17.3,13.2,6.2] },
-        drill:   { name:'Drill',            sub:'max 3',           g:[26.6,35.5,64.5,68.8], s:[35.5,48.9,37.7,62.2], d:[8.9,13.4,-26.7,-6.6] },
-        flick:   { name:'Flick Wheel',      sub:'max 3',           g:[16.7,35.5,16.7,22.2], s:[30.0,48.9,51.1,32.2], d:[13.3,13.3,34.5,10.0] },
-        pick:    { name:'Pick &amp; Place', sub:'max 4',           g:[45.0,51.5,54.8,61.6], s:[43.2,76.7,86.7,76.7], d:[-1.8,25.2,31.9,15.1] },
+        overall: { name:'Overall',          sub:'mean of 3 tasks', r:[22.5,34.8,43.7,40.3], x:[25.3,30.1,38.0,48.3], g:[29.4,40.8,47.7,50.9], s:[36.2,58.2,61.7,57.0], d:[6.8,17.3,14.0,6.2] },
+        drill:   { name:'Drill',            sub:'max 3',           r:[11.0,11.0,42.2,24.3], x:[8.8,15.5,31.1,35.5],  g:[26.6,35.5,64.5,68.8], s:[35.5,48.9,54.5,62.2], d:[8.9,13.4,-10.0,-6.6] },
+        flick:   { name:'Flick Wheel',      sub:'max 3',           r:[16.7,40.1,32.3,30.0], x:[22.2,20.0,32.2,37.8], g:[16.7,35.5,24.5,22.2], s:[30.0,48.9,47.2,32.2], d:[13.3,13.3,22.8,10.0] },
+        pick:    { name:'Pick &amp; Place', sub:'max 4',           r:[39.8,53.2,56.6,66.6], x:[44.9,54.9,50.7,71.6], g:[45.0,51.5,54.0,61.6], s:[43.2,76.7,83.3,76.7], d:[-1.8,25.2,29.4,15.1] },
       };
       const STORY = [
-        '<b>Even at ~3.1&nbsp;h of robot data</b>, SiMDex still improves the overall success rate by <b>+6.8</b>. This smallest budget trains for 20K steps instead of 40K, for both methods.',
-        '<b>The largest gain, +17.3, appears at 0.5×.</b> From 0.5× to 2× SiMDex stays at <span style="white-space:nowrap">~57–59%</span> while the baseline falls with less data.',
-        '<b>The default budget.</b> This 1× column is the first of the two rounds in Main Results, which is why it differs from 47.7%&nbsp;→&nbsp;61.7% there.',
-        '<b>SiMDex still leads at 2× (+6.2).</b> The 2× budget adds lower-quality early teleoperation data.',
+        '<b>Even at ~3.1&nbsp;h of robot data</b>, SiMDex still improves the overall success rate by <b>+6.8</b>.',
+        '<b>The largest gain, +17.3, appears at 0.5×.</b> From 2× down to 0.5×, GR-Dexter falls from 50.9% to 40.8%, while SiMDex stays at 57–62%.',
+        '<b>The default budget.</b> The same numbers as Main Results, averaged over two rounds.',
+        '<b>SiMDex still leads at 2× (+6.2)</b>, and it is ahead of GR-Dexter* and Robot only at every budget.',
       ];
       let k = 1, shown = false;
       const fmt = v => v.toFixed(1);
@@ -2340,7 +2474,7 @@
       $('ab-rows').innerHTML = Object.entries(R).map(([key, r]) => `
         <div class="ab-row" data-r="${key}">
           <div class="ab-name">${r.name}<small>${r.sub}</small></div>
-          <div class="ab-bars"><div class="ab-bar g"><i></i><em></em></div><div class="ab-bar s"><i></i><em></em></div></div>
+          <div class="ab-bars"><div class="ab-bar r"><i></i><em></em></div><div class="ab-bar x"><i></i><em></em></div><div class="ab-bar g"><i></i><em></em></div><div class="ab-bar s"><i></i><em></em></div></div>
           <div class="ab-delta"></div>
         </div>`).join('');
       $('ab-stops').insertAdjacentHTML('beforeend', B.map((b, i) =>
@@ -2349,22 +2483,26 @@
       // drawn at the card's real width, so the axis text keeps its size on phones
       function trend() {
         const svg = $('ab-trend');
-        const W = Math.max(280, Math.round(svg.getBoundingClientRect().width || 420)), H = 230, L = 40, Rr = 16, T = 16, Bt = 36;
+        const W = Math.max(280, Math.round(svg.getBoundingClientRect().width || 420)), H = 280, L = 40, Rr = 16, T = 16, Bt = 36;
         svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         const xs = [0, 1, 2, 3].map(i => L + i * (W - L - Rr) / 3);
         const y = v => T + (H - T - Bt) * (1 - (v - 20) / (65 - 20));
         const line = arr => arr.map((v, i) => (i ? 'L' : 'M') + xs[i].toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
-        const g = R.overall.g, s = R.overall.s;
+        const g = R.overall.g, s = R.overall.s, x = R.overall.x, ro = R.overall.r;
         let out = '';
         [20, 30, 40, 50, 60].forEach(v => {
           out += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#f0f1f3"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#9ca3af">${v}%</text>`;
         });
         out += `<rect x="${xs[k] - 16}" y="${T - 6}" width="32" height="${H - T - Bt + 12}" rx="8" fill="rgba(24,127,194,.08)"/>`;
         out += `<path d="${line(s)} L${xs[3]},${y(g[3])} ${[2, 1, 0].map(i => 'L' + xs[i] + ',' + y(g[i])).join(' ')} Z" fill="rgba(24,127,194,.08)"/>`;
+        out += `<path d="${line(ro)}" fill="none" stroke="#c9ced5" stroke-width="1.6"/>`;
+        out += `<path d="${line(x)}" fill="none" stroke="#c3c8cf" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
         out += `<path d="${line(g)}" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 4"/>`;
         out += `<path d="${line(s)}" fill="none" stroke="#1B6CA8" stroke-width="2.6"/>`;
         xs.forEach((x, i) => {
           const on = i === k;
+          out += `<circle cx="${x}" cy="${y(ro[i])}" r="${on ? 4.5 : 3.5}" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>`;
+          out += `<circle cx="${x}" cy="${y(R.overall.x[i])}" r="${on ? 4.5 : 3.5}" fill="#c3c8cf" stroke="#fff" stroke-width="1.5"/>`;
           out += `<circle cx="${x}" cy="${y(g[i])}" r="${on ? 5.5 : 4}" fill="#9ca3af" stroke="#fff" stroke-width="1.5"/>`;
           out += `<circle cx="${x}" cy="${y(s[i])}" r="${on ? 7 : 5}" fill="#1B6CA8" stroke="#fff" stroke-width="1.5"/>`;
           out += `<text x="${x}" y="${H - 16}" text-anchor="middle" font-size="11" font-weight="${on ? 800 : 500}" fill="${on ? '#111' : '#6b7280'}">${B[i].x}</text>`;
@@ -2381,13 +2519,14 @@
         });
         $('ab-fill').style.width = (k / 3 * 75) + '%';
         $('ab-robot-bar').style.width = (B[k].hrs / 24.9 * 100) + '%';
-        $('ab-human-bar').style.width = '100%';
+        // same scale as the robot bar: full width = 2× robot data (≈2.71M samples); the mined set is ≈1.49M at every budget
+        $('ab-human-bar').style.width = (1.49 / 2.71 * 100) + '%';
         // keep each number with its unit ("~6.2 h", "≈0.68M samples", "40K steps")
         $('ab-robot-val').textContent = `${B[k].h} of teleoperation · ${B[k].n}`.replace(/ (h|samples|steps)\b/g, '\u00a0$1');
         $('ab-res-budget').textContent = B[k].x;
         Object.entries(R).forEach(([key, r]) => {
           const row = root.querySelector(`.ab-row[data-r="${key}"]`);
-          [['.ab-bar.g', r.g[k]], ['.ab-bar.s', r.s[k]]].forEach(([sel, v]) => {
+          [['.ab-bar.r', r.r[k]], ['.ab-bar.x', r.x[k]], ['.ab-bar.g', r.g[k]], ['.ab-bar.s', r.s[k]]].forEach(([sel, v]) => {
             const bar = row.querySelector(sel), em = bar.querySelector('em');
             bar.querySelector('i').style.width = v + '%';
             em.textContent = fmt(v) + '%';
@@ -2434,6 +2573,39 @@
         clearTimeout(resizeT);
         resizeT = setTimeout(() => { if (shown) render(); }, 200);
       });
+    })();
+  </script>
+
+  <script>
+    /* ===== Ablation Study: which stage drives the gain? (paper Table 2, 1×) ===== */
+    (() => {
+      const root = document.getElementById('stage-ablation');
+      if (!root) return;
+      const S = [
+        { name:'GR-Dexter', sub:'random human data from ~32M', v:47.7, c:'ref', chip:'' },
+        { name:'Recall (Stage I) only', sub:'0.14M distinct samples', v:40.6, c:'stage', chip:'n.s.', cc:'zero' },
+        { name:'+ Ranking (Stage II)', sub:'1.05M distinct samples', v:58.3, c:'key', chip:'+17.7', cc:'pos' },
+        { name:'+ Re-ranking (Stage III) as a filter', sub:'1.03M distinct samples', v:61.9, c:'stage', chip:'n.s.', cc:'zero' },
+        { name:'SiMDex (Ours)', sub:'1.49M distinct samples', v:61.7, c:'sim', chip:'' },
+      ];
+      document.getElementById('st-rows').innerHTML = S.map(r => `
+        <div class="sa-row ${r.c}">
+          <div class="sa-name">${r.name}<small>${r.sub}</small></div>
+          <div class="sa-bar"><i data-v="${r.v}"></i><em>${r.v.toFixed(1)}%</em></div>
+          <div class="sa-chip">${r.chip ? `<span class="ab-delta ${r.cc}">${r.chip}</span>` : ''}</div>
+        </div>`).join('');
+      new IntersectionObserver((entries, io) => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        io.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          root.querySelectorAll('.sa-bar').forEach(bar => {
+            const i = bar.querySelector('i'), em = bar.querySelector('em'), v = +i.dataset.v;
+            i.style.width = v + '%';
+            em.style.left = `calc(${v}% + 8px)`;
+            em.classList.add('vis');
+          });
+        }));
+      }, { threshold: 0.2 }).observe(root);
     })();
   </script>
 
@@ -2575,7 +2747,37 @@
 <footer style="text-align:center;padding:36px 20px;color:#9ca3af;font-size:.85rem;border-top:1px solid #e5e7eb;line-height:1.8;">
   SiMDex: Mining Similar Egocentric Videos for Cross-Embodiment Dexterous Manipulation<br>
   © 2026 The SiMDex authors. All rights reserved.<br>
+  Human video clips on this page are from EgoDex (Hoque et al., 2026), used under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener" style="color:#9ca3af;text-decoration:underline;text-underline-offset:3px;">CC BY-NC-ND 4.0</a>.<br>
   <span style="font-size:.92em;">This project page was built with the support of <a href="https://claude.ai" target="_blank" rel="noopener" style="color:#9ca3af;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:4px;vertical-align:middle;"><img src="https://cdn.prod.website-files.com/67ce28cfec624e2b733f8a52/681d52619fec35886a7f1a70_favicon.png" alt="" style="width:14px;height:14px;border-radius:3px;opacity:.8;"> Claude AI</a> &mdash; many thanks. Visual inspiration drawn from <a href="https://shirleymaxx.github.io/" target="_blank" rel="noopener" style="color:#9ca3af;text-decoration:underline;text-underline-offset:3px;">Xiaoxuan (Shirley) Ma</a> (<a href="https://www.ri.cmu.edu/" target="_blank" rel="noopener" style="color:#9ca3af;text-decoration:underline;text-underline-offset:3px;">CMU Robotics Institute</a>)'s <a href="https://shirleymaxx.github.io/REST3D/" target="_blank" rel="noopener" style="color:#9ca3af;text-decoration:underline;text-underline-offset:3px;">REST3D</a> page, whose tasteful design we gratefully admire.</span>
 </footer>
+
+  <script>
+    /* ===== Hero: the video alone first; the title fades in as the reader scrolls (12/07) ===== */
+    (() => {
+      const hero = document.getElementById('hero');
+      if (!hero) return;
+      const stage = hero.querySelector('.hero-stage'), content = hero.querySelector('.content'), cue = hero.querySelector('.scrollcue');
+      const revealAt = () => window.innerHeight * 0.55;   // fully shown after about half a screen of scrolling
+      let queued = false;
+      function update() {
+        queued = false;
+        const p = Math.min(1, Math.max(0, window.scrollY / revealAt()));
+        hero.style.setProperty('--hero-p', p.toFixed(3));
+        hero.classList.toggle('hero-shown', p > 0.6);
+      }
+      // shrink the title block a little when a short screen cannot hold it
+      function fit() {
+        const room = stage.clientHeight - 16, need = content.offsetHeight;
+        hero.style.setProperty('--hero-fit', need > room ? (room / need).toFixed(3) : '1');
+      }
+      window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+      window.addEventListener('resize', () => { fit(); update(); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+      fit(); update();
+      const go = () => window.scrollTo({ top: Math.round(revealAt() * 1.15), behavior: 'smooth' });
+      cue.addEventListener('click', go);
+      cue.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    })();
+  </script>
 </body>
 </html>
