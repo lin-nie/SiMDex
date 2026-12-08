@@ -15,7 +15,8 @@
   sup { display:inline; font-size:0.65em; position:relative; top:-0.45em; line-height:0; }
   body { font-family:'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color:#111; background:#fff; line-height:1.65; }
 
-  .reveal { opacity:0; transform:translateY(24px); transition:opacity .6s ease, transform .6s ease; }
+  .hero-js .reveal { opacity:0; transform:translateY(24px); transition:opacity .6s ease, transform .6s ease; }
+  html:not(.hero-js) .exp-overall-stat { display:none; }   /* its numbers start at 0.0% and count up only with JS */
   .reveal.in { opacity:1; transform:translateY(0); }
   .wrap { max-width:1280px; margin:0 auto; padding:0 24px; }
   .section { padding:96px 0; }
@@ -797,6 +798,38 @@
     .hero .content { transform:scale(var(--hero-fit)); }
     .scrollcue-arrow { animation:none; }
   }
+  /* ── Easter Egg (12/07): the Teleoperation player; the caption uses the body style ── */
+  /* a decorated egg in the hero's yellow and the page blue: it wobbles when pointed at and cracks open when clicked */
+  .ee-egg { all:unset; position:relative; display:inline-block; margin-left:.3em; vertical-align:-.14em; line-height:0; cursor:pointer; border-radius:8px; -webkit-tap-highlight-color:transparent; }
+  .ee-egg:focus-visible { outline:2px solid #187fc2; outline-offset:4px; }
+  .ee-logo { display:block; width:.8em; height:1.04em; overflow:visible; transform-origin:50% 92%; }
+  .ee-egg:hover .ee-logo { animation:ee-wobble .7s ease-in-out; }
+  .ee-egg.burst .ee-logo { animation:ee-pop .35s ease-out; }
+  @keyframes ee-wobble { 0%,100% { transform:rotate(0); } 20% { transform:rotate(-12deg); } 45% { transform:rotate(10deg); } 70% { transform:rotate(-5deg); } }
+  @keyframes ee-pop { 0% { transform:scale(1); } 40% { transform:scale(1.14); } 100% { transform:scale(1); } }
+  .ee-top, .ee-bot { transform-box:view-box; transition:transform .45s cubic-bezier(.34,1.56,.64,1); }
+  .ee-top { transform-origin:36px 22px; }
+  .ee-egg.burst .ee-top { transform:translate(-3px,-15px) rotate(-32deg); }
+  .ee-egg.burst .ee-bot { transform:translateY(1.5px); }
+  .ee-crack { opacity:0; transition:opacity .12s; }
+  .ee-egg.burst .ee-crack { opacity:1; }
+  .ee-bit { position:absolute; left:50%; top:55%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:1.5px; pointer-events:none; z-index:5;
+    animation:ee-bit .95s cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes ee-bit { 0% { transform:translate(0,0) rotate(0) scale(.4); opacity:1; } 70% { opacity:1; }
+    100% { transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1); opacity:0; } }
+  @media (prefers-reduced-motion:reduce) {
+    .ee-egg:hover .ee-logo, .ee-egg.burst .ee-logo { animation:none; }
+    .ee-top, .ee-bot { transition:none; }
+  }
+  .chip-btn.view-btn.ee-na { opacity:.35; pointer-events:none; }   /* a camera this test does not have */
+  #ee-view-chips .chip-btn[hidden] { display:none; }
+  .ee-photo { margin:48px auto 0; max-width:760px; }
+  .ee-photo img { display:block; width:100%; height:auto; border-radius:16px; }
+  .ee-photo figcaption { margin-top:12px; text-align:center; text-wrap:balance; font-size:clamp(0.92rem,0.95vw,1.15rem); color:#374151; line-height:1.5; }
+  .ee-photo figcaption a { color:#187fc2; text-decoration:underline; text-underline-offset:3px; }   /* as the links in the leads */
+  /* a drawn flag, not the emoji: Chrome and Edge on Windows show flag emoji as two letters ("BR") */
+  .ee-flag { display:inline-block; width:1.3em; height:.93em; vertical-align:-.13em; }
+  .ee-cap { margin:14px 2px 0; font-size:clamp(0.92rem,0.95vw,1.15rem); color:#374151; line-height:1.5; min-height:3em; }
 </style>
 <script>document.documentElement.classList.add('hero-js');</script>
 </head>
@@ -837,6 +870,7 @@
           </div>
         </div>
         <a href="#rollout-anchor" data-section="rollout">Rollout</a>
+        <a href="#easter-anchor" data-section="easter">Easter Egg</a>
         <a href="#takeaways-anchor" data-section="takeaways">Takeaways</a>
       </div>
     </div>
@@ -1226,7 +1260,7 @@
                 <div class="exp-race-fill" id="exp-race-grds" style="width:0%;background:#d1d5db;"></div>
               </div>
               <span class="exp-race-num" id="exp-race-num-grds">0.0%</span>
-              <div class="exp-race-delta" style="visibility:hidden;pointer-events:none;" aria-hidden="true">+14.0%</div>
+              <div class="exp-race-delta" style="visibility:hidden;pointer-events:none;" aria-hidden="true">+14.0</div>
             </div>
             <div class="exp-race-row">
               <span class="exp-race-name">GR-Dexter</span>
@@ -1234,7 +1268,7 @@
                 <div class="exp-race-fill" id="exp-race-grd" style="width:0%;background:#9ca3af;"></div>
               </div>
               <span class="exp-race-num" id="exp-race-num-grd">0.0%</span>
-              <div class="exp-race-delta" style="visibility:hidden;pointer-events:none;" aria-hidden="true">+14.0%</div>
+              <div class="exp-race-delta" style="visibility:hidden;pointer-events:none;" aria-hidden="true">+14.0</div>
             </div>
             <div class="exp-race-row">
               <span class="exp-race-name" style="color:#187fc2;font-weight:700;">SiMDex (Ours)</span>
@@ -1242,7 +1276,7 @@
                 <div class="exp-race-fill" id="exp-race-sim" style="width:0%;background:#187fc2;box-shadow:0 0 0 rgba(24,127,194,0);"></div>
               </div>
               <span class="exp-race-num" id="exp-race-num-sim" style="color:#187fc2;">0.0%</span>
-              <div class="exp-race-delta" id="exp-race-delta">+14.0%</div>
+              <div class="exp-race-delta" id="exp-race-delta">+14.0</div>
             </div>
           </div>
         </div>
@@ -1391,6 +1425,45 @@
         <div class="eval-video-grid" id="ro-single-grid" style="margin-top:8px;"></div>
       </div>
       <ul class="ab-notes"><li><span>▶</span><span>Qualitative rollouts for illustration; scored results are in Experiments above. The SiMDex Flick Wheel clip is an additional rollout recorded outside the scored trials, shown to illustrate the behavior rather than typical performance (paper, App. F.3).</span></li></ul>
+    </div>
+  </section>
+
+  <!-- ===== EASTER EGG (12/07): fun tests outside the paper's evaluation ===== -->
+  <section class="section" id="easter">
+    <div class="wrap">
+      <p class="sec-title reveal" id="easter-anchor">Easter Egg<button type="button" class="ee-egg" aria-label="Crack the Easter egg"><svg class="ee-logo" viewBox="0 0 40 52" aria-hidden="true"><defs><clipPath id="ee-egg-clip"><path d="M20 2C9.5 2 3 19 3 31.5C3 43 10.6 50 20 50C29.4 50 37 43 37 31.5C37 19 30.5 2 20 2Z"/></clipPath><clipPath id="ee-top-clip"><path d="M-30 -40H70V23.5L40 23.5L36 20.5L31 25.5L26 20.5L21 25.5L16 20.5L11 25.5L6 20.5L0 24L-30 24Z"/></clipPath><clipPath id="ee-bot-clip"><path d="M-30 24L0 24L6 20.5L11 25.5L16 20.5L21 25.5L26 20.5L31 25.5L36 20.5L40 23.5L70 23.5V90H-30Z"/></clipPath></defs><g class="ee-bot" clip-path="url(#ee-bot-clip)"><g clip-path="url(#ee-egg-clip)"><rect width="40" height="52" fill="#f9be00"/><path d="M0 25L5 30L10 25L15 30L20 25L25 30L30 25L35 30L40 25L40 33L35 38L30 33L25 38L20 33L15 38L10 33L5 38L0 33Z" fill="#187fc2"/><circle cx="13" cy="15" r="2.3" fill="#fff"/><circle cx="21" cy="11.5" r="2.3" fill="#fff"/><circle cx="28.5" cy="16.5" r="2.3" fill="#fff"/><rect y="42.5" width="40" height="3.2" fill="#187fc2"/><polyline class="ee-crack" points="0,24 6,20.5 11,25.5 16,20.5 21,25.5 26,20.5 31,25.5 36,20.5 40,23.5" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round"/></g><path d="M20 2C9.5 2 3 19 3 31.5C3 43 10.6 50 20 50C29.4 50 37 43 37 31.5C37 19 30.5 2 20 2Z" fill="none" stroke="#111" stroke-width="2.4"/></g><g class="ee-top" clip-path="url(#ee-top-clip)"><g clip-path="url(#ee-egg-clip)"><rect width="40" height="52" fill="#f9be00"/><path d="M0 25L5 30L10 25L15 30L20 25L25 30L30 25L35 30L40 25L40 33L35 38L30 33L25 38L20 33L15 38L10 33L5 38L0 33Z" fill="#187fc2"/><circle cx="13" cy="15" r="2.3" fill="#fff"/><circle cx="21" cy="11.5" r="2.3" fill="#fff"/><circle cx="28.5" cy="16.5" r="2.3" fill="#fff"/><rect y="42.5" width="40" height="3.2" fill="#187fc2"/><polyline class="ee-crack" points="0,24 6,20.5 11,25.5 16,20.5 21,25.5 26,20.5 31,25.5 36,20.5 40,23.5" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round"/></g><path d="M20 2C9.5 2 3 19 3 31.5C3 43 10.6 50 20 50C29.4 50 37 43 37 31.5C37 19 30.5 2 20 2Z" fill="none" stroke="#111" stroke-width="2.4"/></g></svg></button></p>
+      <p class="ab-lead reveal" style="margin-bottom:24px;">A few fun tests we ran ourselves with <a href="https://chillinfree.github.io/" target="_blank" rel="noopener" style="color:#187fc2;text-decoration:underline;text-underline-offset:3px;">Yiming Bao</a>, outside the paper&rsquo;s evaluation, using the SiMDex 1× policy from Main Results: a new tablecloth, low light, a cluttered table, a new object and a person moving the object.</p>
+      <div class="eval-viewer reveal">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Test</span>
+          <div class="ctrl-chips" id="ee-test-tabs">
+            <button class="tab-btn active" data-test="cloth">New tablecloth</button>
+            <button class="tab-btn" data-test="dark">Low light</button>
+            <button class="tab-btn" data-test="clutter">Cluttered table</button>
+            <button class="tab-btn" data-test="newobj">New object</button>
+            <button class="tab-btn" data-test="hand">Human interference</button>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">View</span>
+          <div class="ctrl-chips" id="ee-view-chips">
+            <button class="chip-btn view-btn active" data-view="ego">Ego</button>
+            <button class="chip-btn view-btn active" data-view="exo1">Exo 1</button>
+            <button class="chip-btn view-btn active" data-view="exo2">Exo 2</button>
+            <button class="chip-btn view-btn active" data-view="exo3">Exo 3</button>
+            <button class="chip-btn view-btn active" data-view="exo4" hidden>Exo 4</button>
+          </div>
+        </div>
+        <div class="eval-video-grid" id="ee-video-grid"></div>
+        <p class="ee-cap" id="ee-cap"></p>
+      </div>
+      <ul class="ab-notes">
+        <li><span>▶</span><span>Selected clips. These tests are not scored, and many attempts in them did not finish.</span></li>
+      </ul>
+      <figure class="ee-photo reveal">
+        <img src="static/images/easter/iclr2026_egodex.jpg" alt="Nie Lin and Ryan Hoque in front of the EgoDex poster at ICLR 2026" width="1600" height="1200" loading="lazy">
+        <figcaption><a href="https://lin-nie.github.io/" target="_blank" rel="noopener">Nie Lin</a> with <a href="https://ryanhoque.github.io/" target="_blank" rel="noopener">Ryan Hoque</a>, first author of <a href="https://arxiv.org/abs/2505.11709" target="_blank" rel="noopener">EgoDex</a>, at ICLR 2026 in Brazil.&nbsp;<svg class="ee-flag" viewBox="0 0 28 20" role="img" aria-label="Flag of Brazil"><defs><clipPath id="ee-br-r"><rect width="28" height="20" rx="3"/></clipPath><clipPath id="ee-br-c"><circle cx="14" cy="10" r="4.9"/></clipPath></defs><g clip-path="url(#ee-br-r)"><rect width="28" height="20" fill="#009c3b"/><path d="M14 2.4 25.6 10 14 17.6 2.4 10Z" fill="#ffdf00"/><circle cx="14" cy="10" r="4.9" fill="#002776"/><path d="M8.6 10.6Q13.6 7.3 19.6 9.2" fill="none" stroke="#fff" stroke-width="1.15" clip-path="url(#ee-br-c)"/></g></svg><br>Thanks to Ryan for his encouragement.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -2058,7 +2131,7 @@
     window.addEventListener('scroll', updateNav, { passive: true });
     updateNav();
 
-    const navSectionIds = ['demo','abstract','simtok','method','evaluation','experiments','rollout','takeaways'];
+    const navSectionIds = ['demo','abstract','simtok','method','evaluation','experiments','rollout','easter','takeaways'];
     const navLinks = document.querySelectorAll('#nav-links a[data-section]');
 
     // On phones the link row scrolls sideways; keep the active link in view
@@ -2777,6 +2850,100 @@
       const go = () => window.scrollTo({ top: Math.round(revealAt() * 1.15), behavior: 'smooth' });
       cue.addEventListener('click', go);
       cue.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    })();
+  </script>
+
+  <script>
+    /* ===== Easter Egg: the same player as Teleoperation, four synchronised views per test (12/07) ===== */
+    (() => {
+      const grid = document.getElementById('ee-video-grid');
+      if (!grid) return;
+      const EE_VIEWS = ['ego', 'exo1', 'exo2', 'exo3', 'exo4'];
+      const EE_BASE = ['ego', 'exo1', 'exo2', 'exo3'];              // the Teleoperation / Rollout cameras
+      // sessions 72-83 (new object, human interference) have no Exo 1 camera
+      const EE_HAS = { newobj: ['ego', 'exo2', 'exo3', 'exo4'], hand: ['ego', 'exo2', 'exo3', 'exo4'] };
+      const EE_CAP = {
+        cloth: 'A lime-green cloth covers the white table. Pick &amp; Place: the four objects go into the baskets one after another.',
+        dark: 'In dim light. Pick &amp; Place: the plastic screw first, then the bar, which slips once before the second grasp holds.',
+        clutter: 'Fruit, rings and dice surround the task objects. Pick &amp; Place: the screw, then the bar, then it reaches for the next object.',
+        newobj: 'A pink toy that is not part of our evaluation, picked up and placed in the blue basket.',
+        hand: 'A person moves the plastic screw twice while the hand reaches for it. The hand follows it, picks it up and carries it to the blue basket.',
+      };
+      const st = { test: 'cloth', views: new Set(EE_VIEWS) };
+      let token = 0;
+      // the views of one test have the same length: once all can play, start them together
+      function startTogether(vids, my) {
+        let ready = 0;
+        const go = () => { if (my !== token) return; vids.forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }); };
+        vids.forEach(v => {
+          v.pause();
+          if (v.readyState >= 3) { if (++ready === vids.length) go(); }
+          else v.addEventListener('canplay', () => { if (++ready === vids.length) go(); }, { once: true });
+        });
+      }
+      const avail = () => EE_HAS[st.test] || EE_BASE;
+      function render() {
+        const ok = avail();
+        let active = EE_VIEWS.filter(v => st.views.has(v) && ok.includes(v));
+        if (!active.length) { ok.forEach(v => st.views.add(v)); active = ok.slice(); }
+        document.querySelectorAll('#ee-view-chips [data-view]').forEach(b => {
+          const v = b.dataset.view, na = !ok.includes(v);
+          // Exo 4 only exists as a button on the test that uses it; a missing Exo 1 stays visible, greyed out
+          b.hidden = na && v === 'exo4';
+          b.classList.toggle('ee-na', na); b.disabled = na; b.classList.toggle('active', st.views.has(v));
+        });
+        unloadVideos(grid);
+        grid.style.gridTemplateColumns = `repeat(${gridCols(active.length)},1fr)`;
+        grid.dataset.count = active.length;
+        document.getElementById('ee-cap').innerHTML = EE_CAP[st.test];
+        grid.innerHTML = active.map((v, i) => `
+          <div class="eval-video-item" style="animation-delay:${i * 55}ms">
+            <video loop muted playsinline controls preload="auto">
+              <source src="static/videos/easter/${st.test}/${v}.mp4" type="video/mp4">
+            </video>
+          </div>`).join('');
+        startTogether([...grid.querySelectorAll('video')], ++token);
+      }
+      document.querySelectorAll('#ee-test-tabs [data-test]').forEach(b => b.addEventListener('click', () => {
+        st.test = b.dataset.test;
+        document.querySelectorAll('#ee-test-tabs [data-test]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active'); jellyPop(b); render();
+      }));
+      document.querySelectorAll('#ee-view-chips [data-view]').forEach(b => b.addEventListener('click', () => {
+        const v = b.dataset.view;
+        const shown = EE_VIEWS.filter(x => st.views.has(x) && avail().includes(x)).length;
+        if (st.views.has(v)) { if (shown > 1) { st.views.delete(v); b.classList.remove('active'); jellyPop(b); } }
+        else { st.views.add(v); b.classList.add('active'); jellyPop(b); }
+        render();
+      }));
+      lazyVideos(grid.closest('.eval-viewer'), render);
+
+      // the egg next to the title cracks open on a click (or Enter / Space) and closes again
+      const egg = document.querySelector('.ee-egg');
+      if (egg) {
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const COLORS = ['#f9be00', '#187fc2', '#111111', '#7dd3fc', '#f9be00', '#187fc2'];
+        let closeT;
+        egg.addEventListener('click', () => {
+          egg.classList.remove('burst'); void egg.offsetWidth; egg.classList.add('burst');
+          clearTimeout(closeT); closeT = setTimeout(() => egg.classList.remove('burst'), 1100);
+          if (still) return;
+          for (let k = 0; k < 18; k++) {
+            const a = (-90 + (Math.random() * 2 - 1) * 110) * Math.PI / 180, d = 26 + Math.random() * 38;
+            const bit = document.createElement('span');
+            bit.className = 'ee-bit';
+            const kind = k % 3;
+            if (kind === 1) bit.style.borderRadius = '50%';
+            if (kind === 2) { bit.style.width = '3px'; bit.style.height = '9px'; }
+            bit.style.background = COLORS[k % COLORS.length];
+            bit.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
+            bit.style.setProperty('--dy', (Math.sin(a) * d + 8).toFixed(1) + 'px');
+            bit.style.setProperty('--r', Math.round(Math.random() * 540 - 270) + 'deg');
+            egg.appendChild(bit);
+            bit.addEventListener('animationend', () => bit.remove(), { once: true });
+          }
+        });
+      }
     })();
   </script>
 </body>
