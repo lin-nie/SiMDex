@@ -1,0 +1,4 @@
+# The source distribution carries the tests and what they need (the wheel does not).
+include Makefile
+include tests/smoke.py
+recursive-include tests/data *.json

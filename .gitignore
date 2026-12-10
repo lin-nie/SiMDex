@@ -1,6 +1,23 @@
 # macOS
 .DS_Store
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+
+# Data, caches and run outputs live outside the repository (SIMDEX_WORK).
+*.simdex.npz
+*.parquet
+*.mp4
+*.hdf5
+# The project page in docs/ keeps its own videos.
+!docs/**/*.mp4
+
 # Exclude large videos — add back once ready
 docs/static/videos/demo.mp4
 docs/static/videos/eval/

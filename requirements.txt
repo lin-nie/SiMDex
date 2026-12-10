@@ -1,0 +1,19 @@
+# Core (CPU is enough for Stage I/II on the EgoDex test split). Install PyTorch separately
+# if you want the GPU path or need the sentence encoder on GPU; see scripts/make_env.sh.
+numpy
+scipy
+h5py
+pandas
+pyarrow
+opencv-python-headless
+sentence-transformers
+huggingface_hub
+requests
+matplotlib
+av>=12
+pyyaml
+tqdm
+pytest
+# the demo page (simdex demo, simdex app) and its tests
+gradio>=6
+gradio_client

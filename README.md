@@ -1,1 +1,213 @@
-# SiMDex
+# SiMDex retrieval
+
+Find human hand motions that match a robot clip. A clip is one second of two hands: the wrist and
+the five fingertips of each hand, now and over the next 30 frames. Given a robot clip, SiMDex
+searches a pool of egocentric human videos (EgoDex) in three stages: it recalls candidates by hand
+pose and language, ranks them by how the hands move, and checks the motion in the videos with
+optical flow.
+
+The code in this repository is an independent implementation based on Sec. 3 and App. A–B of
+*SiMDex: Mining Similar Egocentric Videos for Cross-Embodiment Dexterous Manipulation*
+([arXiv 2608.04196](https://arxiv.org/abs/2608.04196)); differences are listed in
+[DEVIATIONS.md](https://github.com/lin-nie/SiMDex/blob/main/DEVIATIONS.md). It is not the code that
+produced the paper's results. The defaults are our own; DEVIATIONS.md says what they change, why,
+and how to switch back to the paper's setting (mostly one flag, `--paper`).
+
+Project page: [lin-nie.github.io/SiMDex](https://lin-nie.github.io/SiMDex/) (published from the `docs/`
+folder of this repository).
+
+## Install
+
+```bash
+pip install git+https://github.com/lin-nie/SiMDex.git --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+Python 3.10 or newer. pip downloads the whole repository, project page included (about 2 GB).
+Everything runs on a CPU: the extra index gives the CPU build of PyTorch (used by the sentence
+encoder), a much smaller download. Leave it out to get the GPU build.
+
+## Demo
+
+```bash
+simdex demo
+```
+
+The first run downloads about 0.8 GB of EgoDex from Apple (the first 20 episodes of ten test-split
+tasks, read straight out of Apple's official zip file) and about 160 MB of SharpaDex v1.0 from Hugging
+Face (one collection season), converts both to the SiMDex format and builds a small human pool, all in
+`~/simdex_demo` (`--out` to change it). This takes a few minutes (2 in our test with 8 cores, 48 s of it
+the download). Then the demo page opens on
+http://127.0.0.1:7860 with a Sharpa Wave hand unscrewing a bottle cap and the three most similar human
+clips, with the rank of each part of the motion. Pick another frame or episode there, or upload your
+own episode: it is checked and searched in memory and not kept. Later starts skip the steps already
+done.
+
+If you have downloaded EgoDex already, use your copy: `simdex demo --egodex-dir PATH` (the folder
+that holds `test/`).
+
+The same example on the command line, without the page:
+
+```bash
+simdex quickstart
+```
+
+```text
+4/4  query
+
+Format check: PASS
+
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 103/103 [00:00<00:00, 5369.49it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+unscrew_bottle_cap/season_POC22048_2026_06_29_13_44_42_train/000000, frame 741: Rotate the cap counter-clockwise to unscrew it from the bottle.
+CPU time: Stage I 0.01 s, Stage II 0.19 s, Stage III 0.34 s. Ranks are among the 10,000 Stage I candidates (1 = most similar).
+
+#  human clip                   frame  mirrored  task                                              fingertips  wrist path  speed  turn speed  how far  language  flow (Stage III)
+-  ---------------------------  -----  --------  ------------------------------------------------  ----------  ----------  -----  ----------  -------  --------  ----------------
+1  screw_unscrew_bottle_cap/15  146    yes       Screw the cap back onto the metal water bottl...  1670        2999        883    642         808      366       0.68 (#41)
+2  screw_unscrew_bottle_cap/17  1      no        Unscrew the cap from the metal water bottle p...  2310        790         185    1543        1425     1116      0.58 (#81)
+3  vertical_pick_place/15       5      no        Pick up the lid vertically from the pink tabl...  58          1040        2060   1320        33       2893      0.70 (#33)
+
+#1 screw_unscrew_bottle_cap/15, frame 146: closest in language (rank 366 of 10,000) and turn speed (rank 642 of 10,000); language similarity 0.73 (matched as its mirror image; shown mirrored)
+#2 screw_unscrew_bottle_cap/17, frame 1: closest in speed (rank 185 of 10,000) and wrist path (rank 790 of 10,000); language similarity 0.69
+#3 vertical_pick_place/15, frame 5: closest in how far (rank 33 of 10,000) and fingertips (rank 58 of 10,000); language similarity 0.48
+```
+
+The numbers are ranks among the 10,000 Stage I candidates (1 = most similar) for each part of the
+motion; "flow" is the Stage III similarity of the videos and its rank within the top 100. The command
+also writes `~/simdex_demo/result.mp4`: the robot clip at the top left, the human clips next to it.
+With `--no-video`, only the EgoDex pose files are downloaded (0.16 GB): no Stage III, and the human
+clips are drawn instead of shown.
+
+## How the search works
+
+Every source is converted to one file format, the [SiMDex format](https://github.com/lin-nie/SiMDex/blob/main/format/simdex_format_v0.1.md): per
+frame, the wrist pose and the five fingertip positions of each hand, with one wrist frame for every
+hand (x toward the middle-finger knuckle, z out of the palm). A clip is described by the fingertips
+in the wrist frame and by the wrist and fingertip paths over the next 30 frames.
+
+- **Stage I, recall.** Distance between the normalized wrist-local fingertip poses, and similarity of
+  the instructions (all-MiniLM-L6-v2), fused by reciprocal-rank fusion; 10,000 candidates.
+- **Stage II, ranking.** Wrist path, fingertip paths, translation and rotation speed profiles, amount
+  of motion, and language, each ranked among the candidates; the ranks are summed, the best clip of
+  each human episode is kept, and the top 100 are returned.
+- **Stage III, check.** An optical-flow description of each clip's video (where the motion is, which
+  way it goes, how its amount changes over the second) scores the top 100 against the robot clip. It
+  does not change the retrieved set.
+
+The human pool is preprocessed as in the paper (body-centred frame, tracking-quality and speed
+filters, smoothing, wrist-local fingertips, random left-right mirroring of whole episodes). `--paper`
+on `simdex search`, `demo`, `app`, `mine` and `selfcheck` switches Stage II back to the paper's four
+components with equal hand weights, and `simdex pool --paper` mirrors episodes as the paper does.
+Every choice the paper leaves open and every difference is in [DEVIATIONS.md](https://github.com/lin-nie/SiMDex/blob/main/DEVIATIONS.md).
+
+## Your own robot data
+
+1. **Convert** it to the SiMDex format ([format/simdex_format_v0.1.md](https://github.com/lin-nie/SiMDex/blob/main/format/simdex_format_v0.1.md)).
+   - A LeRobot dataset with a URDF takes one command. It downloads only the episodes you name (from
+     the Hugging Face Hub; a local folder works too), converts them and checks every file:
+
+     ```bash
+     simdex convert lerobot --dataset USC-GVL/humanoid-everyday --spec humanoid_everyday_h1 \
+         --episodes 3764 3765 --out ~/simdex_demo/h1
+     ```
+
+     `--spec` is the name of a bundled spec ([configs/lerobot/](https://github.com/lin-nie/SiMDex/tree/main/configs/lerobot/): `sharpadex_wave` for
+     SharpaDex v1.0, `humanoid_everyday_h1` for the Unitree H1 part of Humanoid Everyday) or a JSON
+     file of your own. A spec maps the dataset's columns to the URDF's joints and names the wrist and
+     fingertip links; its fields are described at the top of
+     [simdex/sources/lerobot.py](https://github.com/lin-nie/SiMDex/blob/main/simdex/sources/lerobot.py). `--suggest-axes` estimates the wrist
+     frame from the URDF. For a dataset inside a folder of a Hub repository, add the folder:
+     `--dataset OWNER/NAME/FOLDER`.
+   - Anything else: give your AI coding assistant [prompts/convert_to_simdex.md](https://github.com/lin-nie/SiMDex/blob/main/prompts/convert_to_simdex.md),
+     [tools/simdex_check.py](https://github.com/lin-nie/SiMDex/blob/main/tools/simdex_check.py) and your data. The prompt asks it to write a
+     converter, check its output, and draw the fingertips on your video.
+2. **Check** the files (the LeRobot command already did): `simdex check OUT` (or
+   `python tools/simdex_check.py OUT`, a single file that needs only NumPy).
+3. **Search** the demo's pool: `simdex search --pool ~/simdex_demo/pool OUT/episode.simdex.npz`, or
+   open your episodes in the page: `simdex app --pool ~/simdex_demo/pool --examples OUT`.
+
+## A larger human pool
+
+The demo's pool holds 177 EgoDex episodes. For the whole test split (3,243 episodes, about 16 GB) or
+all of EgoDex, download it from Apple yourself:
+[apple-aiml-research/ml-egodex](https://github.com/apple-aiml-research/ml-egodex) lists the files. Unzip them into one folder, then build the pool on your machine. Paths come from
+environment variables (or a file named by `SIMDEX_PATHS`, see [paths.env.example](https://github.com/lin-nie/SiMDex/blob/main/paths.env.example)):
+`EGODEX_DIR` for EgoDex, `SIMDEX_WORK` for outputs, `SHARPADEX_DIR` for SharpaDex.
+
+```bash
+export EGODEX_DIR=/path/to/EgoDex SIMDEX_WORK=/path/to/work
+simdex convert egodex --split test --workers 16          # -> $SIMDEX_WORK/cache/egodex_simdex/test
+simdex pool --src $SIMDEX_WORK/cache/egodex_simdex/test --out $SIMDEX_WORK/pools/egodex_test --workers 16
+simdex flow cache --pool $SIMDEX_WORK/pools/egodex_test --workers 16      # Stage III
+simdex selfcheck $SIMDEX_WORK/pools/egodex_test --n 200                    # human-to-human check
+simdex app --pool $SIMDEX_WORK/pools/egodex_test --examples ~/simdex_demo/sharpadex_simdex
+```
+
+For all of EgoDex (338,234 episodes; the pose files alone are about 440 GB unpacked), convert every
+part (`--split test`, `part1` ... `part5`, `extra`) and give `simdex pool` one `--src` per part.
+EgoDex numbers its episodes again in every part, so outside the test split the episode IDs carry
+the part: `part2/<task>/<n>`.
+
+To search every frame of SharpaDex episodes (from a clone of this repository):
+
+```bash
+python scripts/download_sharpadex.py --local-dir $SHARPADEX_DIR --numeric  # about 42 GB
+simdex convert sharpadex --workers 16                    # -> $SIMDEX_WORK/cache/sharpadex_simdex
+simdex mine --pool $SIMDEX_WORK/pools/egodex_test --season TASK/SEASON --flow --workers 12 \
+    --out $SIMDEX_WORK/runs/RUN --csv                    # every frame of a season as an anchor
+simdex figures run-report --run $SIMDEX_WORK/runs/RUN --out report.md
+```
+
+`simdex mine` writes one table row per retrieved human clip and anchor (`per_anchor.parquet`: anchor,
+human episode and frame, mirrored or not, the score and rank of every part, Stage III score) and the
+union over anchors (`mined.parquet`).
+
+## Tests
+
+From a clone of this repository:
+
+```bash
+pip install -e ".[test]"
+make check
+```
+
+Unit tests of the descriptor maths, the pool, the three stages, the converters, the format checker on
+good and bad examples ([tools/make_example.py](https://github.com/lin-nie/SiMDex/blob/main/tools/make_example.py)) and the demo page. Tests that
+need EgoDex or SharpaDex are skipped when the data is not there.
+
+## License
+
+The code in this repository is released under the
+[Apache License 2.0](https://github.com/lin-nie/SiMDex/blob/main/LICENSE). The licence covers the code
+only. It does not cover the project page in `docs/` (its text, images and videos), nor the EgoDex and
+SharpaDex data, which are under their own licences, listed below.
+
+## Data and licences
+
+- **EgoDex** by Apple ([apple-aiml-research/ml-egodex](https://github.com/apple-aiml-research/ml-egodex)):
+  available under [CC BY-NC-ND](https://github.com/apple-aiml-research/ml-egodex#license) terms. This
+  repository contains no EgoDex data; `simdex demo`, `simdex quickstart` and the converters read it
+  from Apple's release on your machine.
+- **SharpaDex v1.0** by Sharpa Robotics
+  ([Sharpa-Robotics/SharpaDex-v1.0](https://huggingface.co/datasets/Sharpa-Robotics/SharpaDex-v1.0)):
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), non-commercial use with attribution.
+- **Humanoid Everyday** (used by an example spec): Apache-2.0.
+- Robot models are downloaded at run time from their repositories at fixed commits and checked by
+  SHA-256: the Sharpa Wave hands (sharpa-urdf-usd-xml, Apache-2.0), the Unitree H1-2 (unitree_ros,
+  BSD-3-Clause) and the Inspire hands (xr_teleoperate, Apache-2.0).
+
+## Citation
+
+```bibtex
+@misc{lin2026simdex,
+  title         = {SiMDex: Mining Similar Egocentric Videos for Cross-Embodiment Dexterous Manipulation},
+  author        = {Nie Lin and Takehiko Ohkawa and Sijin Chen and Ruoshi Wen and Zhuohang Li and Liqun Huang and Zhengming Zhu and Yiming Bao and Yunfei Li and Minjie Cai and Xiao Ma and Wei Xu and Yoichi Sato},
+  year          = {2026},
+  eprint        = {2608.04196},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2608.04196},
+}
+```

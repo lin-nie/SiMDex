@@ -1,0 +1,985 @@
+{
+ "every": 16,
+ "files": 202,
+ "stats": {
+  "episodes": 202,
+  "episodes_with_samples": 180,
+  "mirrored_episodes": 89,
+  "frames": 48744,
+  "frames_removed_by_speed": 0,
+  "samples": 34776,
+  "distinct_texts": 265
+ },
+ "queries": [
+  {
+   "query": {
+    "episode_id": "arrange_topple_dominoes/6",
+    "t": 444,
+    "mirrored": false,
+    "sample": 574
+   },
+   "top": [
+    {
+     "episode_id": "arrange_topple_dominoes/6",
+     "t": 444,
+     "mirrored": false,
+     "rho": 6
+    },
+    {
+     "episode_id": "insert_remove_utensils/10",
+     "t": 323,
+     "mirrored": true,
+     "rho": 11039
+    },
+    {
+     "episode_id": "sleeve_unsleeve_cards/0",
+     "t": 858,
+     "mirrored": true,
+     "rho": 11975
+    },
+    {
+     "episode_id": "basic_fold/10",
+     "t": 171,
+     "mirrored": false,
+     "rho": 13864
+    },
+    {
+     "episode_id": "basic_fold/42",
+     "t": 142,
+     "mirrored": false,
+     "rho": 14045
+    },
+    {
+     "episode_id": "insert_remove_airpods/20",
+     "t": 20,
+     "mirrored": false,
+     "rho": 14171
+    },
+    {
+     "episode_id": "assemble_jenga/1",
+     "t": 113,
+     "mirrored": true,
+     "rho": 14439
+    },
+    {
+     "episode_id": "tie_and_untie_shoelace/15",
+     "t": 34,
+     "mirrored": false,
+     "rho": 16346
+    },
+    {
+     "episode_id": "fold_stack_unstack_unfold_cloths/13",
+     "t": 389,
+     "mirrored": true,
+     "rho": 16502
+    },
+    {
+     "episode_id": "put_toothpaste_on_toothbrush/9",
+     "t": 374,
+     "mirrored": true,
+     "rho": 16620
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "assemble_disassemble_furniture_bench_chair/47",
+    "t": 88,
+    "mirrored": false,
+    "sample": 1424
+   },
+   "top": [
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_chair/47",
+     "t": 88,
+     "mirrored": false,
+     "rho": 6
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/74",
+     "t": 61,
+     "mirrored": false,
+     "rho": 7573
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_desk/21",
+     "t": 101,
+     "mirrored": false,
+     "rho": 8449
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_desk/5",
+     "t": 85,
+     "mirrored": true,
+     "rho": 9493
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_stool/67",
+     "t": 51,
+     "mirrored": false,
+     "rho": 10506
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_desk/53",
+     "t": 47,
+     "mirrored": false,
+     "rho": 10691
+    },
+    {
+     "episode_id": "dry_hands/1",
+     "t": 214,
+     "mirrored": true,
+     "rho": 11025
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_stool/35",
+     "t": 32,
+     "mirrored": false,
+     "rho": 11108
+    },
+    {
+     "episode_id": "insert_remove_usb/17",
+     "t": 103,
+     "mirrored": false,
+     "rho": 11270
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/26",
+     "t": 10,
+     "mirrored": false,
+     "rho": 11745
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "assemble_disassemble_furniture_bench_square_table/26",
+    "t": 116,
+    "mirrored": false,
+    "sample": 2616
+   },
+   "top": [
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/26",
+     "t": 116,
+     "mirrored": false,
+     "rho": 6
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_desk/5",
+     "t": 57,
+     "mirrored": true,
+     "rho": 6431
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_stool/35",
+     "t": 125,
+     "mirrored": false,
+     "rho": 7825
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/58",
+     "t": 25,
+     "mirrored": true,
+     "rho": 10922
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_desk/21",
+     "t": 55,
+     "mirrored": false,
+     "rho": 11091
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/42",
+     "t": 64,
+     "mirrored": false,
+     "rho": 11295
+    },
+    {
+     "episode_id": "roll_ball/1",
+     "t": 70,
+     "mirrored": true,
+     "rho": 12508
+    },
+    {
+     "episode_id": "assemble_disassemble_legos/28",
+     "t": 57,
+     "mirrored": false,
+     "rho": 12665
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/74",
+     "t": 40,
+     "mirrored": false,
+     "rho": 12873
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_chair/15",
+     "t": 47,
+     "mirrored": false,
+     "rho": 13120
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "clean_surface/36",
+    "t": 201,
+    "mirrored": true,
+    "sample": 9381
+   },
+   "top": [
+    {
+     "episode_id": "clean_surface/36",
+     "t": 201,
+     "mirrored": true,
+     "rho": 6
+    },
+    {
+     "episode_id": "insert_remove_utensils/10",
+     "t": 149,
+     "mirrored": true,
+     "rho": 8962
+    },
+    {
+     "episode_id": "wash_put_away_dishes/0",
+     "t": 27,
+     "mirrored": false,
+     "rho": 9010
+    },
+    {
+     "episode_id": "clean_surface/4",
+     "t": 130,
+     "mirrored": true,
+     "rho": 10150
+    },
+    {
+     "episode_id": "insert_remove_furniture_bench_cabinet/10",
+     "t": 71,
+     "mirrored": true,
+     "rho": 10194
+    },
+    {
+     "episode_id": "insert_remove_plug_socket/36",
+     "t": 56,
+     "mirrored": false,
+     "rho": 10653
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/42",
+     "t": 30,
+     "mirrored": false,
+     "rho": 11475
+    },
+    {
+     "episode_id": "paint_clean_brush/11",
+     "t": 7,
+     "mirrored": true,
+     "rho": 11503
+    },
+    {
+     "episode_id": "fold_unfold_paper_basic/12",
+     "t": 71,
+     "mirrored": true,
+     "rho": 12602
+    },
+    {
+     "episode_id": "wipe_screen/8",
+     "t": 26,
+     "mirrored": true,
+     "rho": 13679
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "color/7",
+    "t": 444,
+    "mirrored": false,
+    "sample": 10704
+   },
+   "top": [
+    {
+     "episode_id": "color/7",
+     "t": 444,
+     "mirrored": false,
+     "rho": 6
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_chair/47",
+     "t": 33,
+     "mirrored": false,
+     "rho": 10516
+    },
+    {
+     "episode_id": "stack/20",
+     "t": 22,
+     "mirrored": false,
+     "rho": 12590
+    },
+    {
+     "episode_id": "thread_unthread_bead_necklace/40",
+     "t": 184,
+     "mirrored": false,
+     "rho": 12710
+    },
+    {
+     "episode_id": "open_close_insert_remove_box/9",
+     "t": 58,
+     "mirrored": false,
+     "rho": 13145
+    },
+    {
+     "episode_id": "insert_remove_utensils/26",
+     "t": 177,
+     "mirrored": false,
+     "rho": 13676
+    },
+    {
+     "episode_id": "point_and_click_remote/15",
+     "t": 198,
+     "mirrored": false,
+     "rho": 13687
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_square_table/26",
+     "t": 107,
+     "mirrored": false,
+     "rho": 14012
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_stool/35",
+     "t": 40,
+     "mirrored": false,
+     "rho": 14096
+    },
+    {
+     "episode_id": "basic_pick_place/237",
+     "t": 16,
+     "mirrored": false,
+     "rho": 14270
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "insert_remove_utensils/10",
+    "t": 331,
+    "mirrored": true,
+    "sample": 17772
+   },
+   "top": [
+    {
+     "episode_id": "insert_remove_utensils/10",
+     "t": 331,
+     "mirrored": true,
+     "rho": 6
+    },
+    {
+     "episode_id": "fold_unfold_paper_basic/12",
+     "t": 32,
+     "mirrored": true,
+     "rho": 11116
+    },
+    {
+     "episode_id": "assemble_disassemble_furniture_bench_drawer/10",
+     "t": 23,
+     "mirrored": true,
+     "rho": 12827
+    },
+    {
+     "episode_id": "basic_fold/42",
+     "t": 90,
+     "mirrored": false,
+     "rho": 13083
+    },
+    {
+     "episode_id": "basic_pick_place/77",
+     "t": 47,
+     "mirrored": true,
+     "rho": 13348
+    },
+    {
+     "episode_id": "clean_tableware/24",
+     "t": 162,
+     "mirrored": false,
+     "rho": 13544
+    },
+    {
+     "episode_id": "pick_up_and_put_down_case_or_bag/11",
+     "t": 125,
+     "mirrored": true,
+     "rho": 13808
+    },
+    {
+     "episode_id": "thread_unthread_bead_necklace/40",
+     "t": 234,
+     "mirrored": false,
+     "rho": 13862
+    },
+    {
+     "episode_id": "insert_remove_furniture_bench_round_table/22",
+     "t": 6,
+     "mirrored": false,
+     "rho": 14016
+    },
+    {
+     "episode_id": "fold_stack_unstack_unfold_cloths/13",
+     "t": 734,
+     "mirrored": true,
+     "rho": 14034
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "open_close_insert_remove_tupperware/36",
+    "t": 119,
+    "mirrored": true,
+    "sample": 22147
+   },
+   "top": [
+    {
+     "episode_id": "open_close_insert_remove_tupperware/36",
+     "t": 119,
+     "mirrored": true,
+     "rho": 6
+    },
+    {
+     "episode_id": "open_close_insert_remove_tupperware/20",
+     "t": 276,
+     "mirrored": true,
+     "rho": 9767
+    },
+    {
+     "episode_id": "open_close_insert_remove_tupperware/4",
+     "t": 55,
+     "mirrored": true,
+     "rho": 9820
+    },
+    {
+     "episode_id": "scoop_dump_ice/36",
+     "t": 21,
+     "mirrored": false,
+     "rho": 12469
+    },
+    {
+     "episode_id": "make_sandwich/4",
+     "t": 64,
+     "mirrored": false,
+     "rho": 12557
+    },
+    {
+     "episode_id": "pour/9",
+     "t": 0,
+     "mirrored": false,
+     "rho": 13502
+    },
+    {
+     "episode_id": "insert_remove_furniture_bench_round_table/38",
+     "t": 78,
+     "mirrored": true,
+     "rho": 13911
+    },
+    {
+     "episode_id": "insert_remove_utensils/10",
+     "t": 90,
+     "mirrored": true,
+     "rho": 14359
+    },
+    {
+     "episode_id": "stock_unstock_fridge/6",
+     "t": 23,
+     "mirrored": true,
+     "rho": 14525
+    },
+    {
+     "episode_id": "pick_up_and_put_down_case_or_bag/11",
+     "t": 204,
+     "mirrored": true,
+     "rho": 14794
+    }
+   ],
+   "own_episode_first": true
+  },
+  {
+   "query": {
+    "episode_id": "thread_unthread_bead_necklace/24",
+    "t": 119,
+    "mirrored": false,
+    "sample": 29575
+   },
+   "top": [
+    {
+     "episode_id": "thread_unthread_bead_necklace/24",
+     "t": 119,
+     "mirrored": false,
+     "rho": 6
+    },
+    {
+     "episode_id": "thread_unthread_bead_necklace/40",
+     "t": 200,
+     "mirrored": false,
+     "rho": 6415
+    },
+    {
+     "episode_id": "thread_unthread_bead_necklace/8",
+     "t": 123,
+     "mirrored": false,
+     "rho": 7735
+    },
+    {
+     "episode_id": "insert_remove_utensils/10",
+     "t": 491,
+     "mirrored": true,
+     "rho": 8330
+    },
+    {
+     "episode_id": "wrap/8",
+     "t": 125,
+     "mirrored": false,
+     "rho": 11457
+    },
+    {
+     "episode_id": "tie_untie_rubberband/5",
+     "t": 28,
+     "mirrored": false,
+     "rho": 12089
+    },
+    {
+     "episode_id": "tie_and_untie_shoelace/15",
+     "t": 82,
+     "mirrored": false,
+     "rho": 12194
+    },
+    {
+     "episode_id": "fold_unfold_paper_basic/12",
+     "t": 328,
+     "mirrored": true,
+     "rho": 13047
+    },
+    {
+     "episode_id": "stack_unstack_tupperware/8",
+     "t": 1,
+     "mirrored": false,
+     "rho": 14009
+    },
+    {
+     "episode_id": "put_toothpaste_on_toothbrush/9",
+     "t": 657,
+     "mirrored": true,
+     "rho": 14280
+    }
+   ],
+   "own_episode_first": true
+  }
+ ],
+ "robot": {
+  "season": "staple_paper/season_POC22048_2026_06_23_15_33_21_train",
+  "converted": {
+   "episodes": 98,
+   "frames": 76649,
+   "written": 98
+  },
+  "issues": 0,
+  "anchors": [
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000000:0",
+    "top": [
+     {
+      "episode_id": "fold_unfold_paper_basic/12",
+      "t": 159,
+      "mirrored": true,
+      "rho": 9626
+     },
+     {
+      "episode_id": "assemble_disassemble_furniture_bench_lamp/14",
+      "t": 96,
+      "mirrored": true,
+      "rho": 10329
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/36",
+      "t": 40,
+      "mirrored": true,
+      "rho": 10983
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/4",
+      "t": 51,
+      "mirrored": true,
+      "rho": 11368
+     },
+     {
+      "episode_id": "open_close_insert_remove_case/12",
+      "t": 0,
+      "mirrored": false,
+      "rho": 11882
+     },
+     {
+      "episode_id": "stack_remove_jenga/4",
+      "t": 30,
+      "mirrored": true,
+      "rho": 12013
+     },
+     {
+      "episode_id": "tie_and_untie_shoelace/15",
+      "t": 115,
+      "mirrored": false,
+      "rho": 12460
+     },
+     {
+      "episode_id": "flip_pages/12",
+      "t": 170,
+      "mirrored": false,
+      "rho": 13904
+     },
+     {
+      "episode_id": "assemble_disassemble_furniture_bench_stool/3",
+      "t": 71,
+      "mirrored": true,
+      "rho": 14520
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/20",
+      "t": 83,
+      "mirrored": true,
+      "rho": 14549
+     }
+    ]
+   },
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000000:300",
+    "top": [
+     {
+      "episode_id": "type_keyboard/11",
+      "t": 256,
+      "mirrored": true,
+      "rho": 10046
+     },
+     {
+      "episode_id": "assemble_disassemble_furniture_bench_lamp/14",
+      "t": 193,
+      "mirrored": true,
+      "rho": 11390
+     },
+     {
+      "episode_id": "stack_unstack_tupperware/8",
+      "t": 643,
+      "mirrored": false,
+      "rho": 11430
+     },
+     {
+      "episode_id": "insert_remove_furniture_bench_round_table/6",
+      "t": 58,
+      "mirrored": true,
+      "rho": 11659
+     },
+     {
+      "episode_id": "clean_tableware/24",
+      "t": 219,
+      "mirrored": false,
+      "rho": 12994
+     },
+     {
+      "episode_id": "basic_pick_place/77",
+      "t": 28,
+      "mirrored": true,
+      "rho": 13275
+     },
+     {
+      "episode_id": "clean_surface/36",
+      "t": 211,
+      "mirrored": true,
+      "rho": 13411
+     },
+     {
+      "episode_id": "crumple_flatten_paper/2",
+      "t": 118,
+      "mirrored": false,
+      "rho": 13455
+     },
+     {
+      "episode_id": "insert_remove_furniture_bench_round_table/38",
+      "t": 0,
+      "mirrored": true,
+      "rho": 14089
+     },
+     {
+      "episode_id": "paint_clean_brush/11",
+      "t": 203,
+      "mirrored": true,
+      "rho": 14442
+     }
+    ]
+   },
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000000:600",
+    "top": [
+     {
+      "episode_id": "fold_unfold_paper_basic/12",
+      "t": 314,
+      "mirrored": true,
+      "rho": 9848
+     },
+     {
+      "episode_id": "thread_unthread_bead_necklace/40",
+      "t": 137,
+      "mirrored": false,
+      "rho": 11553
+     },
+     {
+      "episode_id": "sleeve_unsleeve_cards/0",
+      "t": 741,
+      "mirrored": true,
+      "rho": 12584
+     },
+     {
+      "episode_id": "write/4",
+      "t": 237,
+      "mirrored": false,
+      "rho": 12777
+     },
+     {
+      "episode_id": "stack_unstack_tupperware/8",
+      "t": 617,
+      "mirrored": false,
+      "rho": 13115
+     },
+     {
+      "episode_id": "arrange_topple_dominoes/6",
+      "t": 820,
+      "mirrored": false,
+      "rho": 13267
+     },
+     {
+      "episode_id": "measure_objects/2",
+      "t": 497,
+      "mirrored": false,
+      "rho": 13730
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/20",
+      "t": 35,
+      "mirrored": true,
+      "rho": 13833
+     },
+     {
+      "episode_id": "crumple_flatten_paper/2",
+      "t": 51,
+      "mirrored": false,
+      "rho": 14115
+     },
+     {
+      "episode_id": "put_toothpaste_on_toothbrush/9",
+      "t": 725,
+      "mirrored": true,
+      "rho": 14162
+     }
+    ]
+   },
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000050:0",
+    "top": [
+     {
+      "episode_id": "open_close_insert_remove_tupperware/4",
+      "t": 182,
+      "mirrored": true,
+      "rho": 10053
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/36",
+      "t": 38,
+      "mirrored": true,
+      "rho": 10435
+     },
+     {
+      "episode_id": "fold_unfold_paper_basic/12",
+      "t": 159,
+      "mirrored": true,
+      "rho": 10515
+     },
+     {
+      "episode_id": "stack_remove_jenga/4",
+      "t": 30,
+      "mirrored": true,
+      "rho": 10820
+     },
+     {
+      "episode_id": "assemble_disassemble_furniture_bench_lamp/14",
+      "t": 97,
+      "mirrored": true,
+      "rho": 11790
+     },
+     {
+      "episode_id": "open_close_insert_remove_case/12",
+      "t": 0,
+      "mirrored": false,
+      "rho": 11863
+     },
+     {
+      "episode_id": "throw_and_catch_ball/10",
+      "t": 204,
+      "mirrored": true,
+      "rho": 12464
+     },
+     {
+      "episode_id": "tie_and_untie_shoelace/15",
+      "t": 115,
+      "mirrored": false,
+      "rho": 12983
+     },
+     {
+      "episode_id": "open_close_insert_remove_tupperware/20",
+      "t": 83,
+      "mirrored": true,
+      "rho": 14423
+     },
+     {
+      "episode_id": "flip_pages/12",
+      "t": 170,
+      "mirrored": false,
+      "rho": 14564
+     }
+    ]
+   },
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000050:300",
+    "top": [
+     {
+      "episode_id": "write/4",
+      "t": 5,
+      "mirrored": false,
+      "rho": 6698
+     },
+     {
+      "episode_id": "wipe_screen/8",
+      "t": 173,
+      "mirrored": true,
+      "rho": 9495
+     },
+     {
+      "episode_id": "crumple_flatten_paper/2",
+      "t": 230,
+      "mirrored": false,
+      "rho": 10492
+     },
+     {
+      "episode_id": "basic_pick_place/189",
+      "t": 38,
+      "mirrored": false,
+      "rho": 11263
+     },
+     {
+      "episode_id": "open_close_insert_remove_case/12",
+      "t": 70,
+      "mirrored": false,
+      "rho": 11453
+     },
+     {
+      "episode_id": "fold_unfold_paper_basic/12",
+      "t": 125,
+      "mirrored": true,
+      "rho": 11974
+     },
+     {
+      "episode_id": "type_keyboard/11",
+      "t": 225,
+      "mirrored": true,
+      "rho": 12448
+     },
+     {
+      "episode_id": "pick_up_and_put_down_case_or_bag/11",
+      "t": 256,
+      "mirrored": true,
+      "rho": 12790
+     },
+     {
+      "episode_id": "insert_remove_bookshelf/14",
+      "t": 63,
+      "mirrored": true,
+      "rho": 13259
+     },
+     {
+      "episode_id": "basic_pick_place/77",
+      "t": 37,
+      "mirrored": true,
+      "rho": 13495
+     }
+    ]
+   },
+   {
+    "anchor_id": "staple_paper/season_POC22048_2026_06_23_15_33_21_train/000050:600",
+    "top": [
+     {
+      "episode_id": "thread_unthread_bead_necklace/40",
+      "t": 184,
+      "mirrored": false,
+      "rho": 7993
+     },
+     {
+      "episode_id": "write/4",
+      "t": 237,
+      "mirrored": false,
+      "rho": 9607
+     },
+     {
+      "episode_id": "crumple_flatten_paper/2",
+      "t": 48,
+      "mirrored": false,
+      "rho": 12166
+     },
+     {
+      "episode_id": "basic_pick_place/189",
+      "t": 39,
+      "mirrored": false,
+      "rho": 12528
+     },
+     {
+      "episode_id": "insert_remove_bookshelf/14",
+      "t": 53,
+      "mirrored": true,
+      "rho": 12649
+     },
+     {
+      "episode_id": "fold_unfold_paper_basic/12",
+      "t": 314,
+      "mirrored": true,
+      "rho": 12842
+     },
+     {
+      "episode_id": "arrange_topple_dominoes/6",
+      "t": 271,
+      "mirrored": false,
+      "rho": 13781
+     },
+     {
+      "episode_id": "stack_unstack_tupperware/8",
+      "t": 563,
+      "mirrored": false,
+      "rho": 13888
+     },
+     {
+      "episode_id": "put_toothpaste_on_toothbrush/9",
+      "t": 235,
+      "mirrored": true,
+      "rho": 13936
+     },
+     {
+      "episode_id": "tie_untie_rubberband/21",
+      "t": 89,
+      "mirrored": false,
+      "rho": 14657
+     }
+    ]
+   }
+  ],
+  "mined_samples": 476
+ }
+}
