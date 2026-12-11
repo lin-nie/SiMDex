@@ -87,7 +87,7 @@ Stage I (Recall) and Stage II (Ranking).
 
 ## Converting data
 
-With the package installed (`pip install -e .`), `simdex convert SOURCE` runs the converters
+With the package installed (`pip install pysimdex`), `simdex convert SOURCE` runs the converters
 (`python -m simdex.sources.SOURCE` does the same).
 
 - EgoDex: `simdex convert egodex --split test`.

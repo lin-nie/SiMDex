@@ -1,9 +1,9 @@
 {
- "_comment": "Humanoid Everyday (huggingface.co/datasets/USC-GVL/humanoid-everyday), Unitree H1-2 episodes. Arms: observation.arm_joints = left 7, right 7 (radians). Hands: observation.hand_joints = right Inspire hand [0:6], left [6:12], each pinky, ring, middle, index, thumb bend, thumb rotation, normalized with 1 = open (Unitree's convention: (max - q) / (max - min), ranges 0-1.7, 0-0.5, -0.1-1.3). The authors' README lists the left hand first; the data and Unitree's teleoperation code put the right hand first (in episodes whose instruction names the right hand, only [0:6] moves). Waist yaw: observation.leg_joints[12]. Fixed frame: the pelvis. Fingertips: the Inspire hand URDFs of Unitree's xr_teleoperate, which match the H1-2 hand and add tip links. Text: the task record's description (the episodes' instruction field is the same sentence for all 8,949 episodes of this export); tasks without one fall back to their name.",
+ "_comment": "Humanoid Everyday (huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday), Unitree H1-2 episodes. Arms: observation.arm_joints = left 7, right 7 (radians). Hands: observation.hand_joints = right Inspire hand [0:6], left [6:12], each pinky, ring, middle, index, thumb bend, thumb rotation, normalized with 1 = open (Unitree's convention: (max - q) / (max - min), ranges 0-1.7, 0-0.5, -0.1-1.3). The authors' README lists the left hand first; the data and Unitree's teleoperation code put the right hand first (in episodes whose instruction names the right hand, only [0:6] moves). Waist yaw: observation.leg_joints[12]. Fixed frame: the pelvis. Fingertips: the Inspire hand URDFs of Unitree's xr_teleoperate, which match the H1-2 hand and add tip links. Text: the task record's description (the episodes' instruction field is the same sentence for all 8,949 episodes of this export); tasks without one fall back to their name.",
  "name": "humanoid_everyday_h1",
  "source": "Humanoid Everyday",
  "embodiment": "Unitree H1-2 with Inspire hands",
- "license": "Apache-2.0; Humanoid Everyday (huggingface.co/datasets/USC-GVL/humanoid-everyday)",
+ "license": "Apache-2.0; Humanoid Everyday (huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday)",
  "episode_filter": {
   "robot_type": "h1"
  },

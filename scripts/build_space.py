@@ -15,9 +15,11 @@
                unless --reviewed says that its detections were checked by eye and are no face;
   build.json   what was written, and the face check of the examples;
   README.md    a short card for the dataset repository, which stays private.
-`precompute` adds precomputed/ to that folder: every example searched at its default frame, as the
+`precompute` adds precomputed/ to that folder: every example searched at its opening frame, as the
 Space would search it, with the result clips (robot clip and human clips, each on its own, resized),
 captions and tables, and the page's small animation; the page shows them as soon as an example is picked.
+What the page opens with is set below (FEATURED, FIRST, START_FRAMES, HEADER) and recorded in
+precomputed/index.json, which the Space reads.
 `space` fills the Space repository: app.py, a copy of the simdex package, the format checker, the
 conversion prompt, DEVIATIONS.md, LICENSE, requirements.txt and the Space card. It holds no data:
 app.py downloads pool/, examples/ and precomputed/ from the dataset repository when it starts and the
@@ -54,6 +56,15 @@ FACE_THRESHOLD = 0.5        # YuNet score; low, so that doubtful cases count as 
 # on its list (huggingface.co/docs/hub/spaces-zerogpu, December 2026)
 ZEROGPU_PYTHON = {"3.10": "3.10.13", "3.12": "3.12.12"}
 ZEROGPU_TORCH = "2.13.0"
+
+# What the page opens with: the featured example, the examples listed right after it, the frames
+# these examples open at (instead of simdex.app.default_frame), and the page's small animation: each
+# example's robot clip at that frame next to the first human clip found for it, in turn, with captions.
+FEATURED = "tomato_boxed_lunch_packaging / episode 19"
+FIRST = ["tomato_boxed_lunch_packaging / episode 19", "hang_garment_on_hanger / episode 0"]
+START_FRAMES = {"tomato_boxed_lunch_packaging / episode 19": 350, "hang_garment_on_hanger / episode 0": 798}
+HEADER = [("tomato_boxed_lunch_packaging / episode 19", "Robot: places a tray", "Human: assembles a stool"),
+          ("hang_garment_on_hanger / episode 0", "Robot: picks up a hanger", "Human: sweeps up beads")]
 
 _detector = None
 
@@ -245,8 +256,8 @@ scripts/build_space.py.
 - `pool/`: the human pool (hand-motion features of the EgoDex test split) and its flow cache.
 - `clips/`: the EgoDex videos of the pool's episodes, only resized (480x270).
 - `examples/`: robot examples from SharpaDex v1.0 with their head-camera videos.
-- `precomputed/`: each example's result at its default frame (robot clip and human clips, each on
-  its own and resized, with captions), and the page's small animation.
+- `precomputed/`: each example's result at the frame it opens at (robot clip and human clips, each
+  on its own and resized, with captions), and the page's small animation.
 
 EgoDex by Apple is available under CC BY-NC-ND terms
 (https://github.com/apple-aiml-research/ml-egodex#license). SharpaDex v1.0 by Sharpa Robotics is
@@ -432,16 +443,19 @@ def build_space(args) -> int:
 
 
 def build_precomputed(args) -> int:
-    """DATA/precomputed: the result of every example at its default frame, as the Space computes it
+    """DATA/precomputed: the result of every example at its opening frame, as the Space computes it
     (simdex.app.space_engine on the same data folder), so the page shows it as soon as it is picked."""
     from simdex.app import space_engine
 
     out = args.data / "precomputed"
     if out.exists():
         shutil.rmtree(out)
-    engine = space_engine(args.data, args.featured, precomputed=False)
+    engine = space_engine(args.data, args.featured, precomputed=False, first=FIRST, start_frames=START_FRAMES)
+    missing = sorted({*FIRST, *START_FRAMES, *(h[0] for h in HEADER)} - set(engine.examples))
+    if missing:
+        raise SystemExit(f"not among the examples: {missing}")
     t0 = time.time()
-    index = engine.precompute(out)
+    index = engine.precompute(out, header=HEADER)
     (args.data / "README.md").write_text(DATA_CARD)
     files = [f for f in out.rglob("*") if f.is_file()]
     print(json.dumps({"out": str(out), "examples": len(index), "files": len(files), "seconds": round(time.time() - t0, 1),
@@ -466,11 +480,11 @@ def main(argv=None) -> int:
     s.add_argument("--data-repo", required=True, help="OWNER/NAME of the private dataset repository")
     s.add_argument("--data-revision", default=None,
                    help="the dataset revision (tag) this version of the Space reads; default: main")
-    s.add_argument("--featured", default="empty_dustpan_into_bin / episode 20", help="the example the page opens with")
+    s.add_argument("--featured", default=FEATURED, help="the example the page opens with")
     s.add_argument("--repo-url", default=None, help="the code repository, linked from the page")
-    c = sub.add_parser("precompute", help="results of the examples at their default frame, into DATA/precomputed")
+    c = sub.add_parser("precompute", help="results of the examples at their opening frame, into DATA/precomputed")
     c.add_argument("--data", type=Path, required=True, help="the data folder made by the data command")
-    c.add_argument("--featured", default="empty_dustpan_into_bin / episode 20", help="the example the page opens with")
+    c.add_argument("--featured", default=FEATURED, help="the example the page opens with")
     args = ap.parse_args(argv)
     return {"data": build_data, "space": build_space, "precompute": build_precomputed}[args.cmd](args)
 

@@ -3,8 +3,10 @@
     simdex search --pool POOL EPISODE.simdex.npz [--frame T] [--top 3] [--video result.mp4] [--json result.json]
 
 EPISODE is a file in SiMDex format (format/simdex_format_v0.1.md). It is checked first. The clip is
-frame T and the next 30 frames (default: where the hands clearly move; see app.default_frame). Stage III runs when
-the pool has a flow cache (python -m simdex.flow cache) and the episode has a video.
+frame T and the next 30 frames, one second (default: a moment where the hands clearly move; the output
+lists other such moments). Stage III runs when
+the pool has a flow cache (simdex flow cache) and the episode has a video. Prints the most similar human clips and
+writes a video of them next to the robot clip (default: simdex_result.mp4 in the current folder).
 """
 from __future__ import annotations
 
@@ -13,7 +15,9 @@ import json
 import time
 from pathlib import Path
 
-from .app import COLUMNS, Engine, check_markdown, default_frame
+FPS = 30                        # SiMDex files are at 30 frames a second
+
+from .app import COLUMNS, Engine, check_markdown, default_frame, moving_frames
 
 
 def format_table(rows: list[list], columns: list[str] = COLUMNS, width: int = 48) -> str:
@@ -41,13 +45,20 @@ def run(pool: Path, episode: Path, frame: int | None = None, top: int = 3, video
         log(f"frame {frame} has no hand valid for the next 30 frames; using frame {t}")
     res = engine.search(q, t, use_flow=flow, top=top, video_path=video)
     st = ", ".join(f"Stage {'I' * k} {v:.2f} s" for k, v in res["stage_s"].items())
-    log(f"\n{q.label}, frame {t}: {res['anchor']['text']}")
+    n = int(q.processed["valid"].shape[0])
+    how = "a moment where the hands clearly move" if frame is None else "the frame asked for"
+    log(f"\n{q.label}, frame {t} of {n} ({t / FPS:.1f} s; {how}): {res['anchor']['text']}")
+    others = [f for f in moving_frames(q) if abs(f - t) >= 15]
+    if others:
+        log("Other moments where the hands clearly move: frames "
+            + ", ".join(f"{f} ({f / FPS:.1f} s)" for f in others) + "; search one with --frame T.")
     log(f"CPU time: {st}. Ranks are among the {res['n_candidates']:,} Stage I candidates (1 = most similar).\n")
     log(format_table(res["rows"]))
     log("")
     for line in res["lines"]:
         log(line.replace("**", ""))
-    log(f"\nvideo: {res['video']} (robot clip top left)  [{time.time() - t0:.1f} s]")
+    log(f"\nvideo: {Path(res['video']).resolve()} (the robot clip top left, the human clips next to it)  "
+        f"[{time.time() - t0:.1f} s]")
     return {"episode": str(episode), "frame": t, "text": res["anchor"]["text"], "columns": COLUMNS, "rows": res["rows"],
             "explanations": res["lines"], "stage_s": res["stage_s"], "video": res["video"],
             "n_candidates": res["n_candidates"]}
@@ -57,9 +68,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("episode", type=Path, help="robot episode in SiMDex format (.simdex.npz)")
     ap.add_argument("--pool", type=Path, required=True, help="human pool (simdex pool, or OUT/pool of simdex demo)")
-    ap.add_argument("--frame", type=int, default=None)
-    ap.add_argument("--top", type=int, default=3)
-    ap.add_argument("--video", type=Path, default=Path("simdex_result.mp4"), help="side-by-side video to write")
+    ap.add_argument("--frame", type=int, default=None, metavar="T",
+                    help="the clip to search starts at frame T, counted from 0 at 30 frames a second "
+                         "(default: a moment where the hands clearly move; the output lists others)")
+    ap.add_argument("--top", type=int, default=3, help="how many human clips to show (default: %(default)s)")
+    ap.add_argument("--video", type=Path, default=Path("simdex_result.mp4"),
+                    help="the video of the clips side by side (default: %(default)s in the current folder)")
     ap.add_argument("--json", type=Path, default=None, help="also write the result as JSON")
     ap.add_argument("--no-flow", action="store_true", help="skip Stage III")
     ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")

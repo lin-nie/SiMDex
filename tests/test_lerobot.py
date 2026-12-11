@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -307,3 +308,58 @@ def test_one_command_from_the_hub_downloads_only_what_it_converts(tmp_path, monk
     assert (out / "synth" / "episode_000001.simdex.npz").exists() and not (out / "synth" / "episode_000000.simdex.npz").exists()
     rep = json.loads((out / "convert_report_synth.json").read_text())
     assert rep["hub"]["dataset"] == "owner/name/sub" and rep["check"]["status"] == {"PASS": 1}
+
+
+def test_from_the_hub_episodes_are_named_listed_or_refused_in_plain_words(tmp_path, monkeypatch, capsys):
+    """--list shows the episodes the spec keeps by task (meta/ only); without --episodes nothing is
+    downloaded; a wrong episode number is one line, not a traceback."""
+    import fnmatch
+    import shutil
+
+    import huggingface_hub
+
+    urdf = synthetic_urdf(tmp_path / "s.urdf")
+    hub = tmp_path / "hub"
+    write_v21(hub / "sub", [synthetic_state(60, 0), synthetic_state(45, 1)])
+    fetched = []
+
+    def fake_snapshot(repo, repo_type=None, revision=None, allow_patterns=None, local_dir=None, **kw):
+        for f in sorted(hub.rglob("*")):
+            rel = f.relative_to(hub).as_posix()
+            if f.is_file() and any(fnmatch.fnmatch(rel, p) for p in allow_patterns):
+                (Path(local_dir) / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, Path(local_dir) / rel)
+                fetched.append(rel)
+        return str(local_dir)
+
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot)
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(json.dumps(spec_for(urdf)))
+    common = ["--dataset", "owner/name/sub", "--spec", str(spec_path), "--download-dir", str(tmp_path / "dl")]
+
+    assert L.main(common + ["--list"]) == 0
+    text = capsys.readouterr().out
+    assert "owner/name/sub: 2 episodes in 2 tasks that the spec synth keeps" in text
+    assert re.search(r"^0 +1 +2 s  wave the right hand$", text, re.M), text
+    assert re.search(r"^1 +1 +2 s  close the fingers$", text, re.M), text
+    assert all(f.startswith("sub/meta/") for f in fetched)
+
+    out = tmp_path / "out"
+    assert L.main(common + ["--out", str(out)]) == 2
+    text = capsys.readouterr().out
+    assert "error: name the episodes to convert with --episodes" in text and "has 2 episodes" in text
+    assert "--list" in text and not out.exists()
+    assert L.main(common + ["--out", str(out), "--episodes", "1", "7"]) == 2
+    text = capsys.readouterr().out
+    assert text.startswith("error: episode 7 not in the dataset (it has episodes 0-1)"), text
+    assert "Traceback" not in text and all(f.startswith("sub/meta/") for f in fetched)
+
+
+def test_why_named_episodes_are_left_out():
+    every = [{"episode_index": 0, "robot_type": "g1"}, {"episode_index": 1, "robot_type": "h1"},
+             {"episode_index": 2, "robot_type": "g1"}]
+    msg = L.missing_message([0, 2, 5], every, {"robot_type": "h1"}, "humanoid_everyday_h1")
+    assert msg == ("episode 5 not in the dataset (it has episodes 0-2); episodes 0, 2 not kept by the spec "
+                   "humanoid_everyday_h1 (it keeps robot_type = h1; these have robot_type = g1)")
+    assert L._ranges([1, 2, 3, 7, 9, 10]) == "1-3, 7, 9-10"
+    assert L._ranges(list(range(0, 40, 2)), limit=3) == "0, 2, 4, ..."

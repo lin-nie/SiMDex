@@ -3,8 +3,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "simdex"
-version = "0.1.0"
+# On PyPI "simdex" belongs to another project: the package is pysimdex. It installs the module simdex
+# (import simdex) and the simdex command. The version is simdex.__version__.
+name = "pysimdex"
+dynamic = ["version"]
 description = "Find human hand motions that match a robot clip: an independent implementation of SiMDex retrieval"
 readme = "README.md"
 license = "Apache-2.0"
@@ -20,6 +22,8 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
@@ -50,10 +54,14 @@ Homepage = "https://lin-nie.github.io/SiMDex/"
 Repository = "https://github.com/lin-nie/SiMDex"
 Paper = "https://arxiv.org/abs/2608.04196"
 
+[tool.setuptools.dynamic]
+version = { attr = "simdex.__version__" }
+
 [tool.setuptools]
 # tools/simdex_check.py and prompts/ stay where users find them in the repository, and are shipped
 # inside the package (simdex/_tools, simdex/_prompts) so that a plain `pip install` has them too.
-packages = ["simdex", "simdex.sources", "simdex._tools", "simdex._prompts", "simdex._configs"]
+packages = ["simdex", "simdex.sources", "simdex._tools", "simdex._prompts", "simdex._configs",
+            "simdex._configs.lerobot"]
 
 [tool.setuptools.package-dir]
 "simdex._tools" = "tools"
@@ -62,4 +70,4 @@ packages = ["simdex", "simdex.sources", "simdex._tools", "simdex._prompts", "sim
 
 [tool.setuptools.package-data]
 "simdex._prompts" = ["*.md"]
-"simdex._configs" = ["lerobot/*.json"]
+"simdex._configs.lerobot" = ["*.json"]

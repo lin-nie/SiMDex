@@ -15,10 +15,12 @@ prompt that helps you convert your data with your own AI assistant; the app call
 from __future__ import annotations
 
 import argparse
+import atexit
 import html
 import io
 import json
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -270,6 +272,39 @@ def motion_activity(r: dict, horizon: int = D.H) -> np.ndarray:
     return out
 
 
+def smoothed_motion(q: Query, smooth: int = 15) -> np.ndarray:
+    """motion_activity averaged over `smooth` frames; -inf where no hand is valid for the whole clip."""
+    act = motion_activity(q.processed)
+    k = np.ones(smooth) / smooth
+    sm = np.convolve(np.nan_to_num(act, nan=0.0), k, mode="same") / np.maximum(
+        np.convolve(np.isfinite(act).astype(float), k, mode="same"), 1e-9)
+    return np.where(np.isfinite(act), sm, -np.inf)
+
+
+def moving_frames(q: Query, n: int = 4, sep: int = 45, smooth: int = 15, edge: float = 0.10,
+                  moving: float = 1.5) -> list[int]:
+    """Up to n frames, in time order, where the hands clearly move: the clips with the most motion
+    (smoothed_motion at least `moving` times the episode's median clip), outside the first and last
+    `edge` of the episode, at least `sep` frames apart."""
+    if q.frames.size == 0 or not q.processed:
+        return []
+    sm = smoothed_motion(q, smooth)
+    fr = q.frames[np.isfinite(sm[q.frames])]
+    if fr.size == 0:
+        return []
+    T = sm.size
+    typical = float(np.median(sm[fr]))
+    inner = fr[(fr >= int(edge * T)) & (fr + D.H < T - int(edge * T))]
+    cand = inner[(sm[inner] >= moving * typical) & (sm[inner] > 0)]
+    chosen: list[int] = []
+    for c in cand[np.argsort(-sm[cand], kind="stable")]:
+        if len(chosen) >= n:
+            break
+        if all(abs(int(c) - x) >= sep for x in chosen):
+            chosen.append(int(c))
+    return sorted(chosen)
+
+
 def default_frame(q: Query, smooth: int = 15, edge: float = 0.15, moving: float = 1.5) -> int:
     """A frame to start from where the hands clearly move while working.
 
@@ -284,12 +319,8 @@ def default_frame(q: Query, smooth: int = 15, edge: float = 0.15, moving: float 
         return 0
     if not q.processed:
         return int(frames[frames.size // 2])
-    act = motion_activity(q.processed)
-    T, H = act.size, D.H
-    k = np.ones(smooth) / smooth
-    sm = np.convolve(np.nan_to_num(act, nan=0.0), k, mode="same") / np.maximum(
-        np.convolve(np.isfinite(act).astype(float), k, mode="same"), 1e-9)
-    sm = np.where(np.isfinite(act), sm, -np.inf)
+    sm = smoothed_motion(q, smooth)
+    T, H = sm.size, D.H
     if not np.isfinite(sm[frames]).any():
         return int(frames[frames.size // 2])
     typical = float(np.median(sm[frames][np.isfinite(sm[frames])]))
@@ -326,12 +357,16 @@ class Engine:
     needed). A clip without a video is always drawn. flip_mirrored: show the video of a clip that was
     matched as its mirror image flipped (True) or as recorded (False). video_for(episode) gives the
     path of a pool episode's video, or None. featured: the example shown first, with its result
-    (an example label, or text that one label contains)."""
+    (an example label, or text that one label contains). first: examples listed right after the
+    featured one (the rest follow in order). start_frames: {label: frame} for examples that open at
+    a given frame instead of default_frame. Both are read from the precomputed folder's index.json
+    when not given."""
 
     def __init__(self, pool_dir: str | Path, examples: str | Path | None = None, flow: bool = True,
                  rcfg: RetrievalConfig | None = None, encode=None, out_dir: str | Path | None = None,
                  featured: str | None = None, human_view: str = "tracks", flip_mirrored: bool = True,
-                 video_for=None, precomputed: str | Path | None = None):
+                 video_for=None, precomputed: str | Path | None = None, first: list[str] | None = None,
+                 start_frames: dict[str, int] | None = None):
         if human_view not in ("tracks", "video", "drawn"):
             raise ValueError(f"human_view must be tracks, video or drawn, not {human_view!r}")
         self.pool = Pool(pool_dir)
@@ -363,21 +398,40 @@ class Engine:
         labels = sorted(self.examples)
         hits = [lab for lab in labels if featured and (lab == featured or featured in lab)]
         self.featured = hits[0] if hits else (labels[0] if labels else None)
-        self.out_dir = Path(out_dir or tempfile.mkdtemp(prefix="simdex_app_"))
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        if out_dir is None:                          # a temporary folder, removed when the program ends
+            self.out_dir = Path(tempfile.mkdtemp(prefix="simdex_app_"))
+            atexit.register(shutil.rmtree, self.out_dir, ignore_errors=True)
+        else:
+            self.out_dir = Path(out_dir)
+            self.out_dir.mkdir(parents=True, exist_ok=True)
         self._geo = {}
         self._featured_result = None
         self._example_results: dict[str, tuple] = {}
         self.precomputed: dict[str, dict] = {}         # example label -> result read from precompute()
         self.precomputed_dir = None
+        page = {}
         if precomputed and (Path(precomputed) / "index.json").exists():
             self.precomputed_dir = Path(precomputed)
             self.precomputed = load_precomputed(self.precomputed_dir)
+            page = json.loads((self.precomputed_dir / "index.json").read_text())
+        first = page.get("first", []) if first is None else first
+        self.first = [lab for lab in first if lab in self.examples]
+        start_frames = page.get("start_frames", {}) if start_frames is None else start_frames
+        self.start_frames = {lab: int(t) for lab, t in start_frames.items() if lab in self.examples}
 
     def example_labels(self) -> list[str]:
-        """Example labels for the menu: the featured one first, then the rest in order."""
-        rest = sorted(lab for lab in self.examples if lab != self.featured)
-        return ([self.featured] if self.featured else []) + rest
+        """Example labels for the menu: the featured one first, then those in `first`, then the rest in order."""
+        head = [self.featured] if self.featured else []
+        head += [lab for lab in self.first if lab not in head]
+        return head + sorted(lab for lab in self.examples if lab not in head)
+
+    def start_frame(self, q: Query) -> int:
+        """The frame an example opens at: its frame in start_frames (the nearest frame it can start from),
+        else default_frame."""
+        t = self.start_frames.get(q.label)
+        if t is None or q.frames.size == 0:
+            return default_frame(q)
+        return int(q.frames[np.argmin(np.abs(q.frames - t))])
 
     # ---------------------------------------------------------------- inputs
 
@@ -604,22 +658,22 @@ class Engine:
         return out
 
     def featured_result(self) -> tuple[Query, dict] | None:
-        """The featured example at its default frame and its result, computed once and kept (the page
+        """The featured example at its opening frame and its result, computed once and kept (the page
         opens with it)."""
         if self.featured is None:
             return None
         if self._featured_result is None:
             q = self.example(self.featured)
-            res = self.search(q, default_frame(q), use_flow=self.flow is not None,
+            res = self.search(q, self.start_frame(q), use_flow=self.flow is not None,
                               video_path=self.out_dir / "featured.mp4")
             self._featured_result = (q, res)
         return self._featured_result
 
     def example_result(self, label: str) -> tuple[Query, dict]:
-        """An example at its default frame and its result (result tiles), computed once and kept."""
+        """An example at its opening frame and its result (result tiles), computed once and kept."""
         if label not in self._example_results:
             q = self.example(label)
-            res = self.search(q, default_frame(q), use_flow=self.flow is not None, media="cards",
+            res = self.search(q, self.start_frame(q), use_flow=self.flow is not None, media="cards",
                               media_dir=self.out_dir / "examples" / _slug(label))
             self._example_results[label] = (q, res)
         return self._example_results[label]
@@ -633,30 +687,35 @@ class Engine:
     # ---------------------------------------------------------------- examples shown at once
 
     def thumbnail(self, label: str) -> Path:
-        """A small picture of an example at its default frame (precomputed, or made once)."""
+        """A small picture of an example at its opening frame (precomputed, or made once)."""
         pre = self.precomputed.get(label)
         if pre is not None:
             return Path(pre["thumb"])
         path = self.out_dir / f"thumb_{_slug(label)}.jpg"
         if not path.exists():
             q = self.example(label)
-            cv2.imwrite(str(path), _cover(self.robot_frames(q, default_frame(q), 1)[0]), [cv2.IMWRITE_JPEG_QUALITY, 85])
+            cv2.imwrite(str(path), _cover(self.robot_frames(q, self.start_frame(q), 1)[0]), [cv2.IMWRITE_JPEG_QUALITY, 85])
         return path
 
     def precompute(self, folder: str | Path, labels: list[str] | None = None, use_flow: bool | None = None,
-                   log=print) -> dict:
-        """Search every example at its default frame and keep what the page shows: the result clips and
-        posters, the captions and tables, the frame range, a preview and a thumbnail. The page then shows
-        an example's result as soon as it is picked. The featured example also gives the page's small
-        animation (header.webp): its robot clip next to the best human clip."""
+                   header: list[tuple[str, str, str]] | None = None, log=print) -> dict:
+        """Search every example at its opening frame (start_frame) and keep what the page shows: the result
+        clips and posters, the captions and tables, the frame range, a preview and a thumbnail. The page
+        then shows an example's result as soon as it is picked. header: the page's small animation
+        (header.webp), as [(example label, robot caption, human caption), ...]: each example's robot clip
+        next to the first human clip found for it, one after the other; an empty caption is made from
+        the task names. Default: the featured example. index.json records the featured example, the
+        examples listed first, the opening frames and the animation, which the page reads back."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         use_flow = self.flow is not None if use_flow is None else use_flow
-        index = {}
+        header = header if header is not None else ([(self.featured, "", "")] if self.featured else [])
+        captions = {lab: (robot, human) for lab, robot, human in header}
+        index, pairs = {}, {}
         for label in labels or self.example_labels():
             t0 = time.time()
             q = self.example(label)
-            t = default_frame(q)
+            t = self.start_frame(q)
             sub = folder / _slug(label)
             res = self.search(q, t, use_flow=use_flow, media="cards", media_dir=sub)
             robot = self.robot_frames(q, t, 1)[0]
@@ -671,11 +730,18 @@ class Engine:
                      "use_flow": bool(use_flow), "seconds": round(time.time() - t0, 2)}
             (sub / "result.json").write_text(json.dumps(entry, indent=1))
             index[label] = _slug(label)
-            if label == self.featured and len(res["cards"]) > 1:
-                write_header([self.robot_frames(q, t), read_clip(Path(res["cards"][1]["video"]))],
-                             folder / "header.webp")
+            if label in captions and len(res["cards"]) > 1:
+                robot_text, human_text = captions[label]
+                pairs[label] = (self.robot_frames(q, t), read_clip(Path(res["cards"][1]["video"])),
+                                (robot_text or f"Robot: {plain_label(label).split(', episode')[0]}",
+                                 human_text or f"Human: {episode_words(res['best'][0]['human_episode'])[0]}"))
             log(f"precomputed {label}: frame {t}, {[b['human_episode'] for b in res['best']]} ({entry['seconds']} s)")
-        (folder / "index.json").write_text(json.dumps({"featured": self.featured, "examples": index}, indent=1))
+        shown = [lab for lab, _, _ in header if lab in pairs]
+        if shown:
+            write_header([pairs[lab] for lab in shown], folder / "header.webp")
+        page = {"featured": self.featured, "first": self.first, "start_frames": self.start_frames,
+                "header": [[lab, *pairs[lab][2]] for lab in shown], "examples": index}
+        (folder / "index.json").write_text(json.dumps(page, indent=1))
         return index
 
 
@@ -743,27 +809,74 @@ def read_clip(path: Path) -> list[np.ndarray]:
     return out
 
 
-def write_header(clips: list[list[np.ndarray]], out: Path, tile=(320, 180), gap: int = 48, fps: int = 15):
-    """The page's small animation: the robot clip, an arrow, and the best human clip, side by side on a
-    transparent background (animated WebP). Nothing is drawn on the clips themselves."""
+def caption_band(text: str, size: tuple[int, int], bg=(28, 28, 28, 235), fg=(245, 245, 245, 255)) -> np.ndarray:
+    """A caption for the page's animation: the text centred in a dark rounded band (RGBA, W x H), in the
+    largest size up to 60% of the band's height that fits its width (cut with an ellipsis if none does)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    W, H = size
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if not text:
+        return np.asarray(img)
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((0, 0, W - 1, H - 1), radius=min(8, H // 3), fill=bg)
+
+    def font(px):
+        try:
+            return ImageFont.load_default(size=px)          # Pillow >= 10.1: a scalable font
+        except TypeError:
+            return ImageFont.load_default()
+    room = W - 2 * max(6, H // 4)
+    for px in range(max(10, int(H * 0.6)), 9, -1):
+        f = font(px)
+        if draw.textlength(text, font=f) <= room:
+            break
+    while draw.textlength(text, font=f) > room and len(text) > 1:
+        text = text[:-2].rstrip() + "\u2026"
+    draw.text((W / 2, H / 2), text, font=f, fill=fg, anchor="mm")
+    return np.asarray(img)
+
+
+def shown_frames(n: int, fps: float = 10, speed: float = 0.5, source_fps: float = FPS) -> list[int]:
+    """The frames an animation shows of an n-frame clip played at `speed` times real time with `fps`
+    frames a second on screen: all of them when fps = source_fps * speed, evenly fewer when lower."""
+    step = source_fps * speed / fps
+    return sorted({min(n - 1, int(j * step + 0.5)) for j in range(int(np.ceil(n / step)))})
+
+
+def write_header(pairs: list[tuple[list[np.ndarray], list[np.ndarray], tuple[str, str]]], out: Path,
+                 tile=(320, 180), gap: int = 48, band: int = 40, fps: float = 10, speed: float = 0.5,
+                 pause_ms: int = 600, quality: int = 60):
+    """The page's small animation (animated WebP, looping): one pair after the other, each a robot clip,
+    an arrow and the human clip found for it, side by side on a transparent background, with each clip's
+    caption in a dark band under it. The clips play at half speed, 10 frames a second on screen (two of
+    every three frames, which keeps the file small), and the last frame of a pair is held for pause_ms.
+    Nothing is drawn on the clips themselves. pairs: [(robot frames, human frames, (robot caption, human
+    caption)), ...]"""
     from PIL import Image
 
     W, H = tile
-    n = max(len(c) for c in clips)
-    frames = []
-    for k in range(n):
-        canvas = np.zeros((H, 2 * W + gap, 4), np.uint8)
-        for j, c in enumerate(clips[:2]):
-            frame = c[min(k, len(c) - 1)]
-            # the robot's head camera is square: keep the band where the hands work; the human clip
-            # (EgoDex) is already 16:9 and is only resized
-            img = cv2.cvtColor(_cover(frame, tile, center_y=0.55) if j == 0 else _fit(frame, tile), cv2.COLOR_BGR2RGBA)
-            canvas[:, j * (W + gap):j * (W + gap) + W] = img
-        y = H // 2
-        cv2.arrowedLine(canvas, (W + 8, y), (W + gap - 8, y), (150, 150, 150, 255), 3, cv2.LINE_AA, tipLength=0.35)
-        frames.append(Image.fromarray(canvas, "RGBA"))
-    frames[0].save(out, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0, quality=72,
-                   method=4)
+    frames, durations = [], []
+    for robot, human, texts in pairs:
+        bands = [caption_band(text, (W, band)) for text in texts] if band else []
+        for k in shown_frames(max(len(robot), len(human)), fps, speed):
+            canvas = np.zeros((H + (4 + band if band else 0), 2 * W + gap, 4), np.uint8)
+            for j, clip in enumerate((robot, human)):
+                frame = clip[min(k, len(clip) - 1)]
+                # the robot's head camera is square: keep the band where the hands work; the human clip
+                # (EgoDex) is already 16:9 and is only resized
+                img = cv2.cvtColor(_cover(frame, tile, center_y=0.55) if j == 0 else _fit(frame, tile), cv2.COLOR_BGR2RGBA)
+                x = j * (W + gap)
+                canvas[:H, x:x + W] = img
+                if band:
+                    canvas[H + 4:, x:x + W] = bands[j]
+            y = H // 2
+            cv2.arrowedLine(canvas, (W + 8, y), (W + gap - 8, y), (150, 150, 150, 255), 3, cv2.LINE_AA, tipLength=0.35)
+            frames.append(Image.fromarray(canvas, "RGBA"))
+            durations.append(int(round(1000 / fps)))
+        durations[-1] += pause_ms
+    frames[0].save(out, save_all=True, append_images=frames[1:], duration=durations, loop=0, quality=quality,
+                   method=6, minimize_size=True)
 
 
 def load_precomputed(folder: Path) -> dict[str, dict]:
@@ -796,9 +909,9 @@ def file_url(path: str | Path) -> str:
     return "/gradio_api/file=" + quote(str(path), safe="/")
 
 
-def cards_html(cards: list[dict]) -> str:
+def cards_html(cards: list[dict], cls: str = "") -> str:
     """The result tiles: robot clip and human clips, each looping, with its caption below (the captions
-    are never drawn on the clips)."""
+    are never drawn on the clips). cls: sx-one (one tile a row) or sx-three (three a row)."""
     if not cards:
         return ""
     items = []
@@ -809,7 +922,7 @@ def cards_html(cards: list[dict]) -> str:
             f'<video src="{file_url(c["video"])}" poster="{file_url(c["poster"])}" autoplay muted loop playsinline '
             f'preload="auto"></video><figcaption><div class="sx-title">{e(c["title"])}</div>'
             f'<div class="sx-text">{e(c["text"])}</div><div class="sx-meta">{e(c["meta"])}</div></figcaption></figure>')
-    return '<div class="sx-cards">' + "".join(items) + "</div>"
+    return f'<div class="sx-cards{" " + cls if cls else ""}">' + "".join(items) + "</div>"
 
 
 def summary_markdown(res: dict) -> str:
@@ -865,6 +978,16 @@ CREDITS = ("**Data.** Robot clips: [SharpaDex v1.0](https://huggingface.co/datas
            "by Apple ([data](https://github.com/apple-aiml-research/ml-egodex)), available under "
            "[CC BY-NC-ND](https://github.com/apple-aiml-research/ml-egodex#license) terms. For non-commercial use.")
 
+CITATION = """@misc{lin2026simdex,
+  title         = {SiMDex: Mining Similar Egocentric Videos for Cross-Embodiment Dexterous Manipulation},
+  author        = {Nie Lin and Takehiko Ohkawa and Sijin Chen and Ruoshi Wen and Zhuohang Li and Liqun Huang and Zhengming Zhu and Yiming Bao and Yunfei Li and Minjie Cai and Xiao Ma and Wei Xu and Yoichi Sato},
+  year          = {2026},
+  eprint        = {2608.04196},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2608.04196},
+}"""                                                # as in the README
+
 LINKS = {"Project page": "https://lin-nie.github.io/SiMDex/", "Paper": "https://arxiv.org/abs/2608.04196",
          "Code": "https://github.com/lin-nie/SiMDex"}
 
@@ -891,7 +1014,7 @@ def hero_html(n: int, links: dict | None = None, repo_url: str | None = None) ->
 def animation_html(path: Path | None) -> str:
     if path is None or not Path(path).exists():
         return ""
-    return (f'<figure class="sx-anim"><img src="{file_url(path)}" alt="A robot clip and the human clip found for it">'
+    return (f'<figure class="sx-anim"><img src="{file_url(path)}" alt="Robot clips, each next to the human clip found for it">'
             '<figcaption>Left: a robot clip. Right: the closest human clip SiMDex finds in EgoDex.</figcaption></figure>')
 
 
@@ -909,8 +1032,10 @@ CSS = """
 .sx-anim img {display: block; width: 100%; height: auto;}
 .sx-anim figcaption {margin-top: .25rem; text-align: center;}
 .sx-cards {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;}
+.sx-cards.sx-one {grid-template-columns: minmax(0, 1fr);}
+.sx-cards.sx-three {grid-template-columns: repeat(3, minmax(0, 1fr));}
 @media (max-width: 1100px) {.sx-cards {grid-template-columns: repeat(2, minmax(0, 1fr));}}
-@media (max-width: 640px) {.sx-cards {grid-template-columns: 1fr;} .sx-hero h1 {font-size: 1.8rem;}
+@media (max-width: 640px) {.sx-cards, .sx-cards.sx-three {grid-template-columns: 1fr;} .sx-hero h1 {font-size: 1.8rem;}
                            .sx-table {display: none !important;}}
 .sx-card {margin: 0; border: 1px solid var(--border-color-primary); border-radius: 10px; overflow: hidden;
           background: var(--block-background-fill);}
@@ -922,21 +1047,40 @@ CSS = """
 .sx-meta {font-size: .8rem; color: var(--body-text-color-subdued); margin-top: 4px; line-height: 1.35;}
 .sx-gallery, .sx-gallery .grid-wrap {height: auto !important; min-height: 0 !important; max-height: none !important;
                                      overflow: visible !important;}
-.sx-gallery .grid-container {grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;}
-@media (max-width: 640px) {.sx-gallery .grid-container {grid-template-columns: repeat(2, minmax(0, 1fr)) !important;}}
+.sx-gallery .grid-container {grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)) !important;
+                             gap: 8px !important;}
+@media (max-width: 640px) {.sx-gallery .grid-container {grid-template-columns: repeat(3, minmax(0, 1fr)) !important;}}
 .sx-gallery .gallery-item {height: auto !important;}
 .sx-gallery .thumbnail-item {aspect-ratio: auto !important; height: auto !important; overflow: visible !important;
                              display: flex !important; flex-direction: column; background: none !important;
                              box-shadow: none !important; border: none !important;}
 .sx-gallery .thumbnail-item img {aspect-ratio: 16 / 9; width: 100%; height: auto !important; object-fit: cover;
                                  border-radius: 6px;}
+.sx-gallery .thumbnail-item.selected img {outline: 2px solid var(--color-accent); outline-offset: 2px;}
 .sx-gallery .caption-label {position: static !important; transform: none !important; max-width: 100% !important;
                             background: none !important; border: none !important; box-shadow: none !important;
                             padding: 3px 1px 0 !important; text-align: left; white-space: normal !important;
-                            font-size: .8rem; line-height: 1.2; color: var(--body-text-color);}
+                            font-size: .72rem; line-height: 1.2; color: var(--body-text-color);}
 .sx-hero .sx-small a {padding: 0 !important;}
 .sx-table, .sx-table * {font-family: var(--font) !important;}
 """
+
+
+def scroll_js(after: str) -> str:
+    """Page script run after a pick (after="pick") or a search ("search"): when the result clips are not
+    all in view, scroll to the result row; after a search on a narrow screen, where the human clips come
+    below the robot's controls, scroll to the human clips."""
+    return """() => { setTimeout(() => {
+  const block = document.getElementById('sx-result');
+  if (!block) return;
+  const h = window.innerHeight;
+  const vids = [...block.querySelectorAll('.sx-card video')];
+  if (vids.length && vids.every(v => { const r = v.getBoundingClientRect(); return r.top >= 0 && r.bottom <= h; })) return;
+  const robot = document.getElementById('sx-robot'), humans = document.getElementById('sx-humans');
+  const stacked = robot && humans && humans.getBoundingClientRect().top >= robot.getBoundingClientRect().bottom - 1;
+  const to = ('%s' === 'search' && stacked) ? humans : block;
+  window.scrollTo({top: window.scrollY + to.getBoundingClientRect().top - 12, behavior: 'smooth'});
+}, 80); }""" % after
 
 
 def theme():
@@ -954,10 +1098,14 @@ def launch(demo, **kw):
 
 
 def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, links: dict | None = None,
-             repo_url: str | None = None):
-    """The demo page. Picking an example thumbnail shows its result at once when it was precomputed
-    (Engine.precompute); otherwise the search runs then. Results are robot and human clips side by side,
-    with plain captions, a short table, and the detailed ranks in a closed section."""
+             repo_url: str | None = None, citation: str | None = CITATION):
+    """The demo page, top to bottom: the introduction and the animation; the example thumbnails, with the
+    upload in a closed section; the result row: on the left the robot clip and, under it, the controls
+    to search from another moment, on the right the three human clips side by side and a short table
+    (on a phone: one under the other); then the detailed ranks, the conversion prompt, the data credits
+    and the citation. Picking an example thumbnail shows its result at once when it was precomputed
+    (Engine.precompute); otherwise the search runs then. After a pick or a search the page scrolls to the
+    result row when its clips are not all in view."""
     import gradio as gr
 
     static = [engine.out_dir] + ([engine.precomputed_dir] if engine.precomputed_dir else [])
@@ -967,17 +1115,20 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
     header = engine.precomputed_dir / "header.webp" if engine.precomputed_dir else None
 
     def outputs_for(q: Query | None, res: dict | None, pre: dict | None):
-        """summary, cards, table, slider, preview, info, details, detail table."""
+        """summary, robot tile, human tiles, table, slider, preview, info, details, detail table."""
+        tiles = pre["cards"] if pre is not None else res["cards"]
+        robot = cards_html([c for c in tiles if c["robot"]], "sx-one")
+        humans = cards_html([c for c in tiles if not c["robot"]], "sx-three")
         if pre is not None:
-            return (pre["summary"], cards_html(pre["cards"]), pre["rows"],
+            return (pre["summary"], robot, humans, pre["rows"],
                     gr.update(minimum=pre["frames"][0], maximum=pre["frames"][1], value=pre["frame"]),
                     pre["preview"], pre["info"], pre["details"], pre["detail_rows"])
-        return (result_summary(res, len(engine.pool)), cards_html(res["cards"]), res["plain_rows"],
+        return (result_summary(res, len(engine.pool)), robot, humans, res["plain_rows"],
                 gr.update(minimum=int(q.frames[0]), maximum=int(q.frames[-1]), value=res["frame"]),
                 engine.preview(q, res["frame"]), example_info(q), summary_markdown(res), res["rows"])
 
     def show(label: str):
-        """An example and its result at the default frame: [query or None, label] + outputs."""
+        """An example and its result at its opening frame: [query or None, label] + outputs."""
         pre = engine.precomputed.get(label)
         if pre is not None:
             return [None, label, *outputs_for(None, None, pre)]
@@ -997,7 +1148,7 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
 
     def on_open():
         if not labels:
-            return [None, None, "", "", None, gr.update(), None, UPLOAD_HELP, "", None]
+            return [None, None, "", "", "", None, gr.update(), None, UPLOAD_HELP, "", None]
         return show(engine.featured or labels[0])
 
     def query_for(q, label):
@@ -1006,6 +1157,10 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
         if q is None:
             raise gr.Error("Pick an example or upload a file first.")
         return q
+
+    def unmark_examples(label):
+        """After a search of an uploaded episode no example is shown: no thumbnail stays marked."""
+        return gr.skip() if label else gr.Gallery(selected_index=None)    # a component: None is sent
 
     def on_frame(q, label, t):
         q = query_for(q, label)
@@ -1017,7 +1172,7 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
         t = int(q.frames[np.argmin(np.abs(q.frames - int(t)))])
         res = engine.search(q, t, use_flow=use_flow, media="cards")
         out = outputs_for(q, res, None)
-        return [q, out[0], out[1], out[2], out[4], out[6], out[7]]
+        return [q, out[0], out[1], out[2], out[3], out[5], out[7], out[8]]
 
     def loaded(q: Query):
         """State, slider, preview and message for an uploaded file."""
@@ -1076,26 +1231,30 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
                     gr.HTML(animation_html(header))
         gr.Markdown("### Pick a robot clip")
         gallery = gr.Gallery(gallery_items, columns=6, height="auto", allow_preview=False, show_label=False,
+                             selected_index=0 if engine.featured and labels else None,    # the example shown first
                              object_fit="cover", elem_classes="sx-gallery", buttons=[])
         with gr.Accordion("Or upload your own robot episode (SiMDex format)", open=False):
             with gr.Row():
                 up = gr.File(label="SiMDex file (.simdex.npz)", file_types=[".npz"], type="filepath")
                 up_video = gr.File(label="Its video (optional)", file_types=["video"], type="filepath")
             gr.Markdown(UPLOAD_HELP)
-        summary = gr.Markdown()
-        cards = gr.HTML()
-        table = gr.Dataframe(headers=PLAIN_COLUMNS, label="The closest human clips", interactive=False, wrap=True,
-                             column_widths=["7%", "17%", "34%", "12%", "13%", "17%"], elem_classes="sx-table")
-        gr.Markdown("### Try another moment")
-        with gr.Row():
-            with gr.Column(scale=1, min_width=280):
-                preview = gr.Image(label="Robot frame", height=240, interactive=False, buttons=[])
-            with gr.Column(scale=1, min_width=280):
-                info = gr.Markdown()
-                frame = gr.Slider(0, 1, step=1, label="Frame (the clip is this frame and the next 30)")
-                use_flow = gr.Checkbox(value=engine.flow is not None, label="Also compare the motion in the videos "
-                                       "(optical flow, Stage III)", interactive=engine.flow is not None)
-                go = gr.Button("Find similar human motions", variant="primary")
+        with gr.Column(elem_id="sx-result"):
+            summary = gr.Markdown()
+            with gr.Row(equal_height=False):
+                with gr.Column(scale=1, min_width=300, elem_id="sx-robot"):
+                    robot_card = gr.HTML()
+                    gr.Markdown("### Try another moment")
+                    preview = gr.Image(label="Robot frame", height=150, interactive=False, buttons=[])
+                    frame = gr.Slider(0, 1, step=1, label="Frame (the clip is this frame and the next 30)")
+                    use_flow = gr.Checkbox(value=engine.flow is not None, label="Also compare the motion in the "
+                                           "videos (optical flow, Stage III)", interactive=engine.flow is not None)
+                    go = gr.Button("Find similar human motions", variant="primary")
+                    info = gr.Markdown()           # the episode's task, or the check of an uploaded file
+                with gr.Column(scale=2, min_width=480, elem_id="sx-humans"):
+                    human_cards = gr.HTML()
+                    table = gr.Dataframe(headers=PLAIN_COLUMNS, label="The closest human clips", interactive=False,
+                                         wrap=True, column_widths=["7%", "17%", "34%", "12%", "13%", "17%"],
+                                         elem_classes="sx-table")
         with gr.Accordion("Details: how each clip ranks on each part of the motion", open=False):
             details = gr.Markdown()
             detail_table = gr.Dataframe(headers=COLUMNS, label="Ranks per part of the motion (1 = most similar)",
@@ -1103,19 +1262,27 @@ def build_ui(engine: Engine, intro: str | None = None, credits: str = CREDITS, l
         with gr.Accordion("Convert your own data", open=False):
             gr.Markdown("Paste this prompt into your AI coding assistant together with your data, your robot "
                         "description (URDF or MJCF) and `tools/simdex_check.py` (in the repository). The format is "
-                        "described in `format/simdex_format_v0.1.md`; a LeRobot dataset with a URDF converts with "
-                        "one command, `simdex convert lerobot` (see the README).")
+                        "described in `format/simdex_format_v0.1.md`. A LeRobot dataset with a URDF converts with "
+                        "one command: install the tools with `pip install pysimdex`, then run "
+                        "`simdex convert lerobot` (see the README). `simdex search` then searches a human pool on "
+                        "your machine.")
             gr.Code(prompt_text(), language="markdown", label="Prompt", buttons=["copy"], interactive=False)
         if credits:
             gr.Markdown(credits)
+        if citation:
+            with gr.Accordion("Citation", open=False):
+                gr.Code(citation, language=None, label="BibTeX", buttons=["copy"], interactive=False)
 
-        shown = [summary, cards, table, frame, preview, info, details, detail_table]
-        gallery.select(on_pick, None, [state, current] + shown, scroll_to_output=True).then(
-            ensure_query, [state, current], state)
+        shown = [summary, robot_card, human_cards, table, frame, preview, info, details, detail_table]
+        picked = gallery.select(on_pick, None, [state, current] + shown)
+        picked.then(ensure_query, [state, current], state)
+        picked.then(None, None, None, js=scroll_js("pick"))
         demo.load(on_open, None, [state, current] + shown).then(ensure_query, [state, current], state)
         frame.release(on_frame, [state, current, frame], [state, preview])
-        go.click(on_search, [state, current, frame, use_flow],
-                 [state, summary, cards, table, preview, details, detail_table], scroll_to_output=True)
+        searched = go.click(on_search, [state, current, frame, use_flow],
+                            [state, summary, robot_card, human_cards, table, preview, details, detail_table])
+        searched.success(unmark_examples, current, gallery, show_progress="hidden")
+        searched.success(None, None, None, js=scroll_js("search"))
         up.upload(on_npz, [up, pending_video], [state, current, frame, preview, info])
         up.clear(lambda: (None, None, gr.update(), None, UPLOAD_HELP), None, [state, current, frame, preview, info])
         up_video.upload(on_video, [up_video, state], [pending_video, state, current, frame, preview, info])
@@ -1165,7 +1332,8 @@ def serve(pool: Path, examples: Path | None = None, featured: str | None = None,
     launch(build_ui(engine), server_name=host, server_port=port, share=False)
 
 
-def space_engine(root: str | Path, featured: str | None, video_for=None, precomputed: bool = True) -> Engine:
+def space_engine(root: str | Path, featured: str | None, video_for=None, precomputed: bool = True,
+                 first: list[str] | None = None, start_frames: dict[str, int] | None = None) -> Engine:
     """The engine of the Hugging Face Space (scripts/build_space.py) on a data folder with pool/, examples/,
     clips/ and precomputed/: human clips are shown as recorded, with nothing drawn on them."""
     root = Path(root)
@@ -1176,7 +1344,7 @@ def space_engine(root: str | Path, featured: str | None, video_for=None, precomp
 
     return Engine(root / "pool", root / "examples", flow=(root / "pool" / "flow_stats.npy").exists(),
                   featured=featured, human_view="video", flip_mirrored=False, video_for=video_for or local,
-                  precomputed=(root / "precomputed") if precomputed else None)
+                  precomputed=(root / "precomputed") if precomputed else None, first=first, start_frames=start_frames)
 
 
 if __name__ == "__main__":

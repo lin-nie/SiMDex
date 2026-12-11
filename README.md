@@ -16,15 +16,41 @@ and how to switch back to the paper's setting (mostly one flag, `--paper`).
 Project page: [lin-nie.github.io/SiMDex](https://lin-nie.github.io/SiMDex/) (published from the `docs/`
 folder of this repository).
 
+## Quick start
+
+From nothing to the human clips found for a robot clip of
+[Humanoid Everyday](https://huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday), on a CPU: about 7
+minutes of downloading and computing with 8 cores and a fast connection.
+
+```bash
+pip install pysimdex --extra-index-url https://download.pytorch.org/whl/cpu    # 3 min, 2.2 GB
+simdex quickstart        # the human pool, and a SharpaDex example: 2 min, 1 GB (see below)
+simdex convert lerobot --dataset USC-PSI-Lab/humanoid-everyday --spec humanoid_everyday_h1 \
+    --episodes 3764 --out ~/simdex_demo/h1                         # one robot episode: 130 MB, 20 s
+simdex search --pool ~/simdex_demo/pool ~/simdex_demo/h1/humanoid_everyday_h1/episode_003764.simdex.npz
+```
+
+`simdex quickstart` downloads 177 EgoDex episodes (0.8 GB) from Apple, one SharpaDex season (0.1 GB)
+and the sentence encoder (0.1 GB). It builds a small human pool in `~/simdex_demo/pool` and searches
+it with a SharpaDex robot clip. If you have EgoDex already, `--egodex-dir PATH` uses your copy (PATH
+holds the unzipped `test/`). `simdex search` needs the pool. It shows the human clips from the EgoDex
+videos the pool was built from, or draws them from the pool's data if the videos have moved. It picks
+a moment of the robot episode where the hands clearly move and lists other such moments (`--frame T`
+searches another). It prints the three human clips whose hands move most like the robot's, and writes
+them next to the robot clip in `simdex_result.mp4`, in the current folder. The sections below explain
+each step.
+
 ## Install
 
 ```bash
-pip install git+https://github.com/lin-nie/SiMDex.git --extra-index-url https://download.pytorch.org/whl/cpu
+python3 -m venv simdex-env && source simdex-env/bin/activate      # a new environment (optional)
+pip install pysimdex --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-Python 3.10 or newer. pip downloads the whole repository, project page included (about 2 GB).
-Everything runs on a CPU: the extra index gives the CPU build of PyTorch (used by the sentence
-encoder), a much smaller download. Leave it out to get the GPU build.
+Python 3.10 or newer; about 3 minutes and 2.2 GB (pip keeps another 0.5 GB in its cache), and the
+sentence encoder (0.1 GB) is downloaded on the first run. The package is called `pysimdex` on PyPI; it installs the `simdex` command and the Python module `simdex` (`import simdex`). Everything
+runs on a CPU: the extra index gives the CPU build of PyTorch (used by the sentence encoder), a much
+smaller download. Leave it out to get the GPU build.
 
 ## Demo
 
@@ -32,8 +58,8 @@ encoder), a much smaller download. Leave it out to get the GPU build.
 simdex demo
 ```
 
-The first run downloads about 0.8 GB of EgoDex from Apple (the first 20 episodes of ten test-split
-tasks, read straight out of Apple's official zip file) and about 160 MB of SharpaDex v1.0 from Hugging
+The first run downloads about 0.8 GB of EgoDex from Apple (up to 20 episodes of each of ten
+test-split tasks, 177 in all, read straight out of Apple's official zip file) and about 100 MB of SharpaDex v1.0 from Hugging
 Face (one collection season), converts both to the SiMDex format and builds a small human pool, all in
 `~/simdex_demo` (`--out` to change it). This takes a few minutes (2 in our test with 8 cores, 48 s of it
 the download). Then the demo page opens on
@@ -42,8 +68,8 @@ clips, with the rank of each part of the motion. Pick another frame or episode t
 own episode: it is checked and searched in memory and not kept. Later starts skip the steps already
 done.
 
-If you have downloaded EgoDex already, use your copy: `simdex demo --egodex-dir PATH` (the folder
-that holds `test/`).
+If you have downloaded EgoDex already, use your copy: `--egodex-dir PATH` (the folder that holds the
+unzipped `test/`) on `simdex demo` or `simdex quickstart`.
 
 The same example on the command line, without the page:
 
@@ -55,10 +81,6 @@ simdex quickstart
 4/4  query
 
 Format check: PASS
-
-Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]
-Loading weights: 100%|██████████| 103/103 [00:00<00:00, 5369.49it/s]
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 
 unscrew_bottle_cap/season_POC22048_2026_06_29_13_44_42_train/000000, frame 741: Rotate the cap counter-clockwise to unscrew it from the bottle.
 CPU time: Stage I 0.01 s, Stage II 0.19 s, Stage III 0.34 s. Ranks are among the 10,000 Stage I candidates (1 = most similar).
@@ -75,10 +97,20 @@ CPU time: Stage I 0.01 s, Stage II 0.19 s, Stage III 0.34 s. Ranks are among the
 ```
 
 The numbers are ranks among the 10,000 Stage I candidates (1 = most similar) for each part of the
-motion; "flow" is the Stage III similarity of the videos and its rank within the top 100. The command
+motion. The rows are in Stage II order, by the sum of these ranks; "flow" is the Stage III similarity
+of the videos and its rank within the top 100, a check that does not reorder them. The command
 also writes `~/simdex_demo/result.mp4`: the robot clip at the top left, the human clips next to it.
 With `--no-video`, only the EgoDex pose files are downloaded (0.16 GB): no Stage III, and the human
-clips are drawn instead of shown.
+clips are drawn instead of shown. This output comes from EgoDex as Apple serves it now; with an
+older copy (one that gives some episodes two descriptions) the ranks and texts can differ a little.
+
+The demo's human pool is small: 177 episodes of ten tasks, 152 of which have one-second clips with
+well-tracked hands (stack and unstack cups or bowls, pick and
+place food, add or remove a lid, pour, open or close a box and put things in or out, pick up and put
+down a case or bag,
+vertical pick and place, screw or unscrew a bottle cap, put cups into a rack or take them out). A robot
+clip finds close matches when its motion is like one of these; [a larger pool](https://github.com/lin-nie/SiMDex#a-larger-human-pool)
+covers more.
 
 ## How the search works
 
@@ -106,15 +138,21 @@ Every choice the paper leaves open and every difference is in [DEVIATIONS.md](ht
 
 1. **Convert** it to the SiMDex format ([format/simdex_format_v0.1.md](https://github.com/lin-nie/SiMDex/blob/main/format/simdex_format_v0.1.md)).
    - A LeRobot dataset with a URDF takes one command. It downloads only the episodes you name (from
-     the Hugging Face Hub; a local folder works too), converts them and checks every file:
+     the Hugging Face Hub; a local folder works too), converts them and checks every file. Here two
+     episodes of a Unitree H1-2 (Humanoid Everyday's H1) putting a bag of coffee beans into a container (about 240 MB to download;
+     20 s in our test):
 
      ```bash
-     simdex convert lerobot --dataset USC-GVL/humanoid-everyday --spec humanoid_everyday_h1 \
+     simdex convert lerobot --dataset USC-PSI-Lab/humanoid-everyday --spec humanoid_everyday_h1 \
          --episodes 3764 3765 --out ~/simdex_demo/h1
      ```
 
+     `--list` instead of `--episodes ... --out ...` shows the episodes the spec keeps, by task, and
+     downloads only the dataset's small `meta/` folder. From the Hub the episodes must be named
+     (`--all` converts every one, which downloads all of them: hundreds of GB for Humanoid Everyday).
+
      `--spec` is the name of a bundled spec ([configs/lerobot/](https://github.com/lin-nie/SiMDex/tree/main/configs/lerobot/): `sharpadex_wave` for
-     SharpaDex v1.0, `humanoid_everyday_h1` for the Unitree H1 part of Humanoid Everyday) or a JSON
+     SharpaDex v1.0, `humanoid_everyday_h1` for the H1 episodes of Humanoid Everyday, a Unitree H1-2 with Inspire hands) or a JSON
      file of your own. A spec maps the dataset's columns to the URDF's joints and names the wrist and
      fingertip links; its fields are described at the top of
      [simdex/sources/lerobot.py](https://github.com/lin-nie/SiMDex/blob/main/simdex/sources/lerobot.py). `--suggest-axes` estimates the wrist
@@ -125,14 +163,24 @@ Every choice the paper leaves open and every difference is in [DEVIATIONS.md](ht
      converter, check its output, and draw the fingertips on your video.
 2. **Check** the files (the LeRobot command already did): `simdex check OUT` (or
    `python tools/simdex_check.py OUT`, a single file that needs only NumPy).
-3. **Search** the demo's pool: `simdex search --pool ~/simdex_demo/pool OUT/episode.simdex.npz`, or
-   open your episodes in the page: `simdex app --pool ~/simdex_demo/pool --examples OUT`.
+3. **Search** a human pool with a converted episode (the convert command prints its path). The
+   demo's small pool is in `~/simdex_demo/pool` once `simdex quickstart` or `simdex demo` has run:
+
+   ```bash
+   simdex search --pool ~/simdex_demo/pool ~/simdex_demo/h1/humanoid_everyday_h1/episode_003764.simdex.npz
+   ```
+
+   It prints the three most similar human clips, as in the demo, and writes them next to the robot
+   clip in `simdex_result.mp4` (in the current folder; `--video PATH` to choose). Or open your
+   episodes in the page: `simdex app --pool ~/simdex_demo/pool --examples ~/simdex_demo/h1`.
 
 ## A larger human pool
 
-The demo's pool holds 177 EgoDex episodes. For the whole test split (3,243 episodes, about 16 GB) or
+The demo's pool holds 177 EgoDex episodes. For the whole test split (3,243 episodes, about 17 GB) or
 all of EgoDex, download it from Apple yourself:
-[apple-aiml-research/ml-egodex](https://github.com/apple-aiml-research/ml-egodex) lists the files. Unzip them into one folder, then build the pool on your machine. Paths come from
+[apple-aiml-research/ml-egodex](https://github.com/apple-aiml-research/ml-egodex) lists the files. Unzip them into one folder, then build the pool on your machine.
+`simdex fetch egodex --out DIR --split test --tasks all --per-task 0` downloads a whole split's files
+from Apple's zip into such a folder (`--only hdf5` for the pose files alone). Paths come from
 environment variables (or a file named by `SIMDEX_PATHS`, see [paths.env.example](https://github.com/lin-nie/SiMDex/blob/main/paths.env.example)):
 `EGODEX_DIR` for EgoDex, `SIMDEX_WORK` for outputs, `SHARPADEX_DIR` for SharpaDex.
 
@@ -180,9 +228,10 @@ need EgoDex or SharpaDex are skipped when the data is not there.
 ## License
 
 The code in this repository is released under the
-[Apache License 2.0](https://github.com/lin-nie/SiMDex/blob/main/LICENSE). The licence covers the code
-only. It does not cover the project page in `docs/` (its text, images and videos), nor the EgoDex and
-SharpaDex data, which are under their own licences, listed below.
+[Apache License 2.0](https://github.com/lin-nie/SiMDex/blob/main/LICENSE). Apache-2.0 covers the code
+only. It does not cover the project page in `docs/`: the page's images and videos come from other
+sources and have their own licences. Nor does it cover the EgoDex and SharpaDex data, which are under
+their own licences, listed below.
 
 ## Data and licences
 
@@ -193,7 +242,9 @@ SharpaDex data, which are under their own licences, listed below.
 - **SharpaDex v1.0** by Sharpa Robotics
   ([Sharpa-Robotics/SharpaDex-v1.0](https://huggingface.co/datasets/Sharpa-Robotics/SharpaDex-v1.0)):
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), non-commercial use with attribution.
-- **Humanoid Everyday** (used by an example spec): Apache-2.0.
+- **Humanoid Everyday**
+  ([USC-PSI-Lab/humanoid-everyday](https://huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday), used
+  by an example spec): Apache-2.0.
 - Robot models are downloaded at run time from their repositories at fixed commits and checked by
   SHA-256: the Sharpa Wave hands (sharpa-urdf-usd-xml, Apache-2.0), the Unitree H1-2 (unitree_ros,
   BSD-3-Clause) and the Inspire hands (xr_teleoperate, Apache-2.0).

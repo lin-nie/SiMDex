@@ -9,7 +9,7 @@
 2. Converts them to the SiMDex format and builds a small human pool, plus the optical-flow cache
    for Stage III when the videos are there.
 3. SharpaDex v1.0: the numeric part of one collection season and the head-camera video of one
-   episode, from Hugging Face (about 160 MB).
+   episode, from Hugging Face (about 100 MB).
 4. One query: the robot clip (a frame of that episode and the next 30) against the pool. Prints
    the three most similar human clips with the rank of each part of the motion, and writes the
    side-by-side video DIR/result.mp4.
@@ -61,6 +61,8 @@ def prepare(out: Path, tasks=QUICKSTART_TASKS, per_task: int = 20, video: bool =
     if egodex_dir is None:
         log("1/4  EgoDex: fetching the example episodes from Apple's official zip")
         fetch_egodex(root, "test", tasks, per_task, video, log=log)
+    else:
+        log(f"1/4  EgoDex: using the copy in {root}")
     files = egodex_files(root, "test", tasks, per_task)
     if not files:
         raise SystemExit(f"no EgoDex files under {root}/test for the tasks {list(tasks)}")
@@ -87,7 +89,9 @@ def prepare(out: Path, tasks=QUICKSTART_TASKS, per_task: int = 20, video: bool =
             (pool_dir / f).unlink(missing_ok=True)
         meta = build_pool(simdex_files, pool_dir, PoolConfig(), human=True, workers=workers, device="cpu",
                           name="quickstart")
-    log(f"     pool: {meta['stats']['samples']:,} samples from {meta['stats']['episodes_with_samples']} episodes")
+    st = meta["stats"]
+    log(f"     pool: {st['samples']:,} one-second clips from {st['episodes_with_samples']} of the {st['episodes']} "
+        "episodes (the others have no one-second stretch with well-tracked hands)")
     use_flow = flow and video
     if use_flow and not (pool_dir / "flow_stats.npy").exists():
         log("     Stage III: optical flow of the human videos")

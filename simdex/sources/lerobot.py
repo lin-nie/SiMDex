@@ -38,12 +38,13 @@ than 0.05), which flags a wrong scale, offset or hand order.
 
 One command downloads what is needed, converts and checks (`simdex convert lerobot` runs this module):
 
-    simdex convert lerobot --dataset OWNER/NAME --spec SPEC --out DIR [--episodes 3 7 ...]
+    simdex convert lerobot --dataset OWNER/NAME --spec SPEC --list          # the episodes, by task
+    simdex convert lerobot --dataset OWNER/NAME --spec SPEC --out DIR --episodes 3 7 ...
     simdex convert lerobot --spec SPEC --suggest-axes
 
 --dataset: a local dataset folder, a dataset on the Hugging Face Hub (OWNER/NAME), or a folder inside
 one (OWNER/NAME/SUBFOLDER); from the Hub, only meta/ and the files of the episodes to convert are
-downloaded. --spec: a spec file, or the name of one shipped with simdex (configs/lerobot/:
+downloaded, and the episodes must be named (--episodes; --all for every one). --spec: a spec file, or the name of one shipped with simdex (configs/lerobot/:
 sharpadex_wave, humanoid_everyday_h1). Every file written is then checked as tools/simdex_check.py does.
 """
 from __future__ import annotations
@@ -321,17 +322,71 @@ def episode_text(ep: dict, tasks: dict[int, dict], how: dict | None) -> str:
     return ""
 
 
+class EpisodeError(ValueError):
+    """Episodes named on the command line that the dataset does not have or the spec does not keep."""
+
+
 def select_episodes(ds: "LeRobotDataset", spec: Spec, episodes: list[int] | None = None) -> list[dict]:
     """The episodes the spec's episode_filter keeps; with `episodes`, the listed ones among them."""
     flt = spec.get("episode_filter") or {}
-    eps = [e for e in ds.episodes() if all(str(e.get(k)) == str(v) for k, v in flt.items())]
+    every = ds.episodes()
+    eps = [e for e in every if all(str(e.get(k)) == str(v) for k, v in flt.items())]
     if episodes is not None:
         want = set(episodes)
         eps = [e for e in eps if int(e["episode_index"]) in want]
-        missing = want - {int(e["episode_index"]) for e in eps}
+        missing = sorted(want - {int(e["episode_index"]) for e in eps})
         if missing:
-            raise KeyError(f"episodes not in the dataset (or filtered out by the spec): {sorted(missing)}")
+            raise EpisodeError(missing_message(missing, every, flt, spec.get("name", "")))
     return eps
+
+
+def missing_message(missing: list[int], every: list[dict], flt: dict, spec_name: str) -> str:
+    """Why named episodes cannot be converted, in one or two sentences."""
+    by_index = {int(e["episode_index"]): e for e in every}
+    absent = [i for i in missing if i not in by_index]
+    parts = []
+    if absent:
+        idx = sorted(by_index)
+        span = f"it has episodes {idx[0]}-{idx[-1]}" if idx else "it lists no episodes"
+        parts.append(f"episode{'s' if len(absent) > 1 else ''} {_ranges(absent)} not in the dataset ({span})")
+    others = [i for i in missing if i in by_index]
+    if others:
+        keeps = ", ".join(f"{k} = {v}" for k, v in flt.items())
+        has = sorted({", ".join(f"{k} = {by_index[i].get(k)}" for k in flt) for i in others})
+        parts.append(f"episode{'s' if len(others) > 1 else ''} {_ranges(others)} not kept by the spec {spec_name} "
+                     f"(it keeps {keeps}; {'these have' if len(others) > 1 else 'this one has'} {'; '.join(has)})")
+    return "; ".join(parts)
+
+
+def _ranges(idx: list[int], limit: int = 8) -> str:
+    """[1, 2, 3, 7] -> '1-3, 7' (the first `limit` runs, then '...')."""
+    runs, start = [], None
+    for k, i in enumerate(idx):
+        if start is None:
+            start = i
+        if k + 1 == len(idx) or idx[k + 1] != i + 1:
+            runs.append(f"{start}-{i}" if i > start else f"{i}")
+            start = None
+    return ", ".join(runs[:limit]) + (", ..." if len(runs) > limit else "")
+
+
+def episode_list(ds: "LeRobotDataset", spec: Spec, name: str) -> str:
+    """The episodes the spec keeps, one line per task: episode numbers, count, length and task text."""
+    tasks = ds.tasks()
+    groups: dict[str, list[dict]] = {}
+    for e in select_episodes(ds, spec):
+        groups.setdefault(episode_text(e, tasks, spec.get("text")), []).append(e)
+    flt = spec.get("episode_filter") or {}
+    keeps = f" ({', '.join(f'{k} = {v}' for k, v in flt.items())})" if flt else ""
+    n = sum(len(g) for g in groups.values())
+    lines = [f"{name}: {n:,} episodes in {len(groups):,} tasks that the spec {spec.get('name', '')} keeps{keeps}",
+             "Convert some with --episodes N [N ...]. Columns: episodes, how many, mean length, task.", ""]
+    for text, eps in sorted(groups.items(), key=lambda kv: int(kv[1][0]["episode_index"])):
+        idx = sorted(int(e["episode_index"]) for e in eps)
+        sec = [float(e["length"]) / ds.fps for e in eps if e.get("length") is not None]
+        mean = f"{sum(sec) / len(sec):5.0f} s" if sec else "      "
+        lines.append(f"{_ranges(idx, 3):<28} {len(idx):>5}  {mean}  {text}")
+    return "\n".join(lines)
 
 
 def bundled_specs() -> list[str]:
@@ -352,13 +407,10 @@ def download_root() -> Path:
     return root / "data" / "lerobot" if root else Path("~/simdex_demo/lerobot").expanduser()
 
 
-def from_hub(dataset: str, spec: Spec, episodes: list[int] | None = None, local_dir: str | Path | None = None,
-             revision: str | None = None, log=print) -> Path:
-    """Download from the Hugging Face Hub what converting needs: the dataset's meta/ folder, then the
-    data files (and the videos, if the spec names one) of the episodes to convert. Files already there
-    are not fetched again. dataset: OWNER/NAME, or OWNER/NAME/SUBFOLDER for a dataset inside a folder
-    of the repository. Returns the local dataset folder."""
-    from huggingface_hub import hf_hub_download, snapshot_download
+def hub_meta(dataset: str, local_dir: str | Path | None = None, revision: str | None = None) -> tuple[str, Path, Path]:
+    """Download the meta/ folder of a LeRobot dataset on the Hub (small). Returns the repository, the local
+    folder it goes to and the dataset's folder in it."""
+    from huggingface_hub import snapshot_download
 
     owner, name, *sub = str(dataset).strip("/").split("/")
     repo, sub = f"{owner}/{name}", "/".join(sub)
@@ -368,13 +420,26 @@ def from_hub(dataset: str, spec: Spec, episodes: list[int] | None = None, local_
     root = local / sub if sub else local
     if not (root / "meta" / "info.json").exists():
         raise FileNotFoundError(f"{dataset}: no meta/info.json; is it a LeRobot dataset?")
+    return repo, local, root
+
+
+def from_hub(dataset: str, spec: Spec, episodes: list[int] | None = None, local_dir: str | Path | None = None,
+             revision: str | None = None, log=print) -> Path:
+    """Download from the Hugging Face Hub what converting needs: the dataset's meta/ folder, then the
+    data files (and the videos, if the spec names one) of the episodes to convert. Files already there
+    are not fetched again. dataset: OWNER/NAME, or OWNER/NAME/SUBFOLDER for a dataset inside a folder
+    of the repository. Returns the local dataset folder."""
+    from huggingface_hub import hf_hub_download, snapshot_download
+
+    repo, local, root = hub_meta(dataset, local_dir, revision)
     ds = LeRobotDataset(root)
     eps = select_episodes(ds, spec, episodes)
     files = {ds.data_file(e) for e in eps}
     if spec.get("video_key"):
         files |= {v for e in eps if (v := ds.video_file(e, spec["video_key"])) is not None}
     todo = sorted(str(f.relative_to(local)) for f in files if not f.exists())
-    log(f"{dataset}: {len(eps)} episodes to convert; downloading {len(todo)} of {len(files)} files into {root}")
+    log(f"{dataset}: {len(eps)} episode{'' if len(eps) == 1 else 's'} to convert; downloading {len(todo)} of "
+        f"{len(files)} files into {root}")
     if len(todo) <= 64:
         if todo:
             snapshot_download(repo, repo_type="dataset", revision=revision, allow_patterns=todo, local_dir=local)
@@ -463,7 +528,13 @@ def main(argv=None) -> int:
     ap.add_argument("--dataset", help="a local LeRobot dataset folder, or OWNER/NAME[/SUBFOLDER] of one on the "
                                       "Hugging Face Hub (only the files needed are downloaded)")
     ap.add_argument("--out", type=Path, help="output folder")
-    ap.add_argument("--episodes", type=int, nargs="*", default=None, help="episode indices (default: all present)")
+    ap.add_argument("--episodes", type=int, nargs="*", default=None,
+                    help="episode numbers to convert: needed for a dataset on the Hub (--list shows them); for a "
+                         "local folder the default is every episode the spec keeps")
+    ap.add_argument("--list", action="store_true", help="list the episodes the spec keeps, by task, and exit (from "
+                                                         "the Hub only the small meta/ folder is downloaded)")
+    ap.add_argument("--all", action="store_true", help="Hub only: convert every episode the spec keeps (downloads "
+                                                        "all of them; this can be hundreds of GB)")
     ap.add_argument("--revision", default=None, help="Hub only: branch, tag or commit of the dataset")
     ap.add_argument("--download-dir", type=Path, default=None,
                     help="Hub only: where the dataset goes (default: SIMDEX_WORK/data/lerobot or "
@@ -481,16 +552,33 @@ def main(argv=None) -> int:
             C, rep = estimate_wrist_axes(u, h["fingers"]["wrist_link"], h["fingers"]["tips"], side)
             print(json.dumps({"hand": side, "axes": np.round(C, 6).tolist(), **rep}))
         return 0
-    if args.dataset is None or args.out is None:
-        ap.error("--dataset and --out are required")
+    if args.dataset is None or (args.out is None and not args.list):
+        ap.error("--dataset and --out are required (--list needs only --dataset)")
+    hub = is_hub_dataset(args.dataset)
     dataset = Path(args.dataset).expanduser()
-    if is_hub_dataset(args.dataset):
-        dataset = from_hub(args.dataset, spec, args.episodes, args.download_dir, args.revision)
-    rep = convert(dataset, spec, args.out, args.episodes)
+    see = f"simdex convert lerobot --dataset {args.dataset} --spec {args.spec} --list"
+    try:
+        if hub and (args.list or (args.episodes is None and not args.all)):
+            dataset = hub_meta(args.dataset, args.download_dir, args.revision)[2]
+        if args.list:
+            print(episode_list(LeRobotDataset(dataset), spec, args.dataset))
+            return 0
+        if hub and args.episodes is None and not args.all:
+            n = len(select_episodes(LeRobotDataset(dataset), spec))
+            print(f"error: name the episodes to convert with --episodes N [N ...]: on the Hub, {args.dataset} has "
+                  f"{n:,} episodes that the spec {spec['name']} keeps, and converting all of them downloads every "
+                  f"one (--all does that). To see them by task: {see}")
+            return 2
+        if hub:
+            dataset = from_hub(args.dataset, spec, args.episodes, args.download_dir, args.revision)
+        rep = convert(dataset, spec, args.out, args.episodes)
+    except EpisodeError as err:
+        print(f"error: {err}. To see the episodes the spec keeps: {see}")
+        return 2
     if is_hub_dataset(args.dataset):
         rep["hub"] = {"dataset": args.dataset, "revision": args.revision}
     bad = [f for f in rep["files"] if f["left_out_of_limits"] or f["right_out_of_limits"]]
-    print(f"{rep['episodes']} episodes, {rep['frames']} frames written to {args.out}; "
+    print(f"{rep['episodes']} episode{'' if rep['episodes'] == 1 else 's'}, {rep['frames']} frames written to {args.out}; "
           f"{rep['skipped_no_data']} listed episodes without data; {len(bad)} with joints outside their limits")
     ok = True
     if not args.no_check and rep["files"]:
@@ -502,8 +590,12 @@ def main(argv=None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / f"convert_report_{spec['name']}.json").write_text(json.dumps(rep, indent=1))
     if rep["files"]:
-        print(f"next: simdex search --pool POOL {rep['files'][0]['file']}   "
-              f"(or simdex app --pool POOL --examples {args.out})")
+        demo = Path("~/simdex_demo/pool").expanduser()          # made by simdex quickstart / simdex demo
+        pool = demo if (demo / "meta.json").exists() else None
+        name = str(pool) if pool else "POOL"
+        print(f"next: simdex search --pool {name} {rep['files'][0]['file']}   "
+              f"(or simdex app --pool {name} --examples {args.out})"
+              + ("" if pool else "\n      POOL: a human pool; simdex quickstart builds a small one in ~/simdex_demo/pool"))
     return 0 if ok else 1
 
 

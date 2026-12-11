@@ -244,6 +244,15 @@ def test_page_builds(engine):
     assert "simdex_check.py" in prompt_text() and not prompt_text().startswith("#")
 
 
+def test_page_citation_is_the_readme_one_and_tiles_take_a_class():
+    from simdex.app import CITATION, cards_html
+
+    assert CITATION.startswith("@misc{") and CITATION in (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    tile = {"robot": True, "video": "a.mp4", "poster": "a.jpg", "title": "Robot", "text": "x", "meta": "m"}
+    assert cards_html([tile], "sx-one").startswith('<div class="sx-cards sx-one"><figure class="sx-card sx-robot">')
+    assert cards_html([tile]).startswith('<div class="sx-cards"><figure')
+
+
 def _moving_query(speed: np.ndarray, segments: list[dict]) -> Query:
     """One hand whose wrist moves along x at speed[t] metres per frame; the other hand is not tracked."""
     T = speed.size
@@ -281,6 +290,21 @@ def test_default_frame_skips_the_start_and_the_return_to_rest():
     assert 450 <= t2 and t2 + D.H <= 560                                # the next sub-task that moves
     t3 = default_frame(_moving_query(speed, []))                        # no sub-tasks: middle 70%, most motion
     assert int(0.15 * 600) <= t3 and t3 + D.H < 600 - int(0.15 * 600) and speed[t3] > 0
+
+
+def test_moving_frames_are_apart_in_time_order_and_skip_the_ends():
+    from simdex.app import moving_frames
+
+    speed = np.full(600, 0.001)
+    speed[:50] = 0.05                                                   # fast reach from rest: an end
+    speed[150:200] = 0.02
+    speed[300:330] = 0.03
+    speed[420:470] = 0.015
+    f = moving_frames(_moving_query(speed, []), n=4, sep=45)
+    assert f == sorted(f) and len(f) == 3 and all(b - a >= 45 for a, b in zip(f, f[1:]))
+    assert all(int(0.1 * 600) <= x and x + D.H < 600 - int(0.1 * 600) for x in f)
+    assert [lo <= x + D.H // 2 < hi for x, (lo, hi) in zip(f, [(130, 220), (280, 350), (400, 490)])] == [True] * 3
+    assert moving_frames(_moving_query(np.zeros(600), []), n=4) == []   # nothing moves more than usual
 
 
 def test_featured_example_opens_with_its_result(engine, tmp_path):
@@ -375,6 +399,54 @@ def test_result_tiles_precompute_and_reload(engine, tmp_path):
     page = cards_html(entry["cards"])
     assert page.count("<video") == 4 and "/gradio_api/file=" in page and "<the>" not in page
     assert "muted" in page and "playsinline" in page and "poster=" in page
+
+
+def test_examples_listed_first_open_at_their_frames_and_the_animation_shows_pairs_in_turn(engine, tmp_path):
+    """Examples listed right after the featured one and opening at a given frame; precompute uses those
+    frames, records them in index.json (which a page engine reads back), and writes an animation of two
+    captioned pairs, one after the other."""
+    from PIL import Image
+
+    from simdex.app import caption_band, load_precomputed, shown_frames
+
+    ex = tmp_path / "examples"
+    ex.mkdir()
+    for k, eid in enumerate(["robot/a", "robot/b", "robot/c"]):
+        np.savez_compressed(ex / f"r{k}.simdex.npz", **synth_episode(90 + k, T=80, task="move the cup", episode_id=eid))
+    eng = Engine(engine.tmp / "pool", ex, flow=False, rcfg=RetrievalConfig(k1=300, k2=20), encode=fake_encode,
+                 out_dir=tmp_path / "out", featured="robot/b", human_view="video", flip_mirrored=False,
+                 first=["robot/c", "robot/b", "nope"], start_frames={"robot/c": 20, "robot/b": 33, "nope": 1})
+    assert eng.example_labels() == ["robot/b", "robot/c", "robot/a"]
+    assert eng.start_frames == {"robot/c": 20, "robot/b": 33}
+    qa, qb = eng.example("robot/a"), eng.example("robot/b")
+    assert eng.start_frame(qb) == int(qb.frames[np.argmin(np.abs(qb.frames - 33))])
+    assert eng.start_frame(qa) == default_frame(qa)
+
+    eng.precompute(tmp_path / "pre", header=[("robot/b", "Robot: b", ""), ("robot/c", "", "Human: c")],
+                   log=lambda *_: None)
+    page = json.loads((tmp_path / "pre" / "index.json").read_text())
+    assert page["featured"] == "robot/b" and page["first"] == ["robot/c", "robot/b"]
+    assert page["start_frames"] == {"robot/c": 20, "robot/b": 33}
+    assert [h[0] for h in page["header"]] == ["robot/b", "robot/c"]
+    assert page["header"][0][1] == "Robot: b" and page["header"][0][2].startswith("Human: ")   # made from the task
+    assert page["header"][1][1].startswith("Robot: ") and page["header"][1][2] == "Human: c"
+    pre = load_precomputed(tmp_path / "pre")
+    assert pre["robot/b"]["frame"] == eng.start_frame(qb) and pre["robot/a"]["frame"] == default_frame(qa)
+    with Image.open(tmp_path / "pre" / "header.webp") as im:
+        total = 0
+        for k in range(im.n_frames):
+            im.seek(k)
+            im.load()                                                       # the frame's duration is read here
+            total += im.info["duration"]
+        assert im.size == (2 * 320 + 48, 180 + 4 + 40)
+    assert len(shown_frames(D.H + 1)) == 21 and shown_frames(D.H + 1)[:4] == [0, 2, 3, 5]   # 2 of every 3
+    assert total == 2 * 21 * 100 + 2 * 600                              # both pairs, each held at its end
+
+    again = Engine(engine.tmp / "pool", ex, flow=False, encode=fake_encode, out_dir=tmp_path / "o2",
+                   featured="robot/b", precomputed=tmp_path / "pre")
+    assert again.example_labels() == ["robot/b", "robot/c", "robot/a"] and again.start_frames == page["start_frames"]
+    band = caption_band("a caption much too long for the band " * 4, (120, 24))
+    assert band.shape == (24, 120, 4) and band[12, 60, 3] > 0 and band[0, 0, 3] == 0   # rounded corners
 
 
 def test_egodex_episode_ids_are_unique_across_parts_and_read_plainly():

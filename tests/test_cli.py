@@ -105,3 +105,87 @@ def test_notebook_cells_compile():
     for c in code:
         lines = [ln for ln in "".join(c["source"]).splitlines() if not ln.lstrip().startswith(("!", "%"))]
         compile("\n".join(lines), "cell", "exec")
+
+
+def test_the_hub_notice_about_tokens_is_left_out_once():
+    import logging
+
+    cli.main(["--version"])
+    log = logging.getLogger("huggingface_hub.utils._http")
+    nag = log.makeRecord(log.name, logging.WARNING, __file__, 1, "You are sending unauthenticated requests to the "
+                         "HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.", None, None)
+    other = log.makeRecord(log.name, logging.WARNING, __file__, 1, "Retrying in 1s", None, None)
+    assert not log.filter(nag) and log.filter(other)
+    n = len(log.filters)
+    cli.main(["--version"])
+    assert len(log.filters) == n
+
+
+def test_the_encoder_loads_quietly_and_leaves_progress_bars_as_they_were():
+    from transformers.utils import logging as tf_logging
+
+    from simdex import language
+
+    before = tf_logging.is_progress_bar_enabled()
+    language._model.cache_clear()
+    emb = language.encode(["pour water into a cup"])
+    assert emb.shape == (1, 384) and tf_logging.is_progress_bar_enabled() == before
+
+
+def test_the_encoder_says_once_that_it_downloads_and_shows_no_bar(monkeypatch, capsys):
+    import sentence_transformers
+    from transformers.utils import logging as tf_logging
+
+    from simdex import language
+
+    calls = []
+
+    class NotCached:
+        def __init__(self, name, device=None, revision=None, local_files_only=False):
+            calls.append((local_files_only, tf_logging.is_progress_bar_enabled()))
+            if local_files_only:
+                raise OSError("not in the cache")
+
+    before = tf_logging.is_progress_bar_enabled()
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", NotCached)
+    language._model.cache_clear()
+    try:
+        tf_logging.enable_progress_bar()
+        language._model()
+        assert calls == [(True, False), (False, False)]           # the cache first, then the download; no bar
+        assert "downloading the sentence encoder" in capsys.readouterr().err
+        assert tf_logging.is_progress_bar_enabled()               # left as it was
+    finally:
+        language._model.cache_clear()
+        (tf_logging.enable_progress_bar if before else tf_logging.disable_progress_bar)()
+
+
+def test_download_bars_only_on_a_terminal(monkeypatch):
+    import io
+    import os
+
+    import huggingface_hub.utils as hub_utils
+
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    key = "HF_HUB_DISABLE_PROGRESS_BARS"
+    monkeypatch.setenv(key, "0")                 # so that the variable is put back as it was after the test
+    monkeypatch.delenv(key)
+    was = hub_utils.are_progress_bars_disabled()
+    try:
+        hub_utils.enable_progress_bars()
+        monkeypatch.setattr(sys, "stderr", Terminal())
+        cli._bars_only_on_a_terminal()
+        assert key not in os.environ and not hub_utils.are_progress_bars_disabled()
+        monkeypatch.setattr(sys, "stderr", io.StringIO())            # a file or a pipe
+        cli._bars_only_on_a_terminal()
+        assert os.environ[key] == "1" and hub_utils.are_progress_bars_disabled()
+        hub_utils.enable_progress_bars()
+        monkeypatch.setenv(key, "0")                                 # the user's own setting decides
+        cli._bars_only_on_a_terminal()
+        assert os.environ[key] == "0" and not hub_utils.are_progress_bars_disabled()
+    finally:
+        os.environ.pop(key, None)
+        (hub_utils.disable_progress_bars if was else hub_utils.enable_progress_bars)()

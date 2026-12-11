@@ -14,11 +14,12 @@
     simdex figures ...                   figures from pools and runs
     simdex app --pool POOL               the demo page for your own pool and robot examples
 
-`simdex COMMAND --help` shows the options of a command.
+`simdex COMMAND --help` shows the options of a command; `simdex --version` the version.
 """
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 
 COMMANDS = {
@@ -36,6 +37,12 @@ COMMANDS = {
 }
 CONVERTERS = {"egodex": "simdex.sources.egodex", "sharpadex": "simdex.sources.sharpadex",
               "lerobot": "simdex.sources.lerobot"}
+CONVERT_USAGE = """usage: simdex convert SOURCE [options]     (simdex convert SOURCE --help: the options)
+
+  lerobot    a LeRobot dataset with a URDF, a local folder or on the Hugging Face Hub (a spec maps its
+             columns to the robot's joints; two are bundled: sharpadex_wave, humanoid_everyday_h1)
+  egodex     EgoDex (Apple), from a local copy (EGODEX_DIR)
+  sharpadex  SharpaDex v1.0 (Sharpa Robotics), from a local copy (SHARPADEX_DIR)"""
 
 
 def _module(name: str):
@@ -46,16 +53,50 @@ def _module(name: str):
     return importlib.import_module(name)
 
 
+def _quiet_hub_notice() -> None:
+    """The Hugging Face Hub suggests a token on every anonymous download ("You are sending unauthenticated
+    requests ..."). Nothing here needs one, so the command line leaves that notice out."""
+    import logging
+
+    class NoTokenNotice(logging.Filter):
+        def filter(self, record: logging.LogRecord) -> bool:
+            return "unauthenticated requests" not in record.getMessage()
+
+    log = logging.getLogger("huggingface_hub.utils._http")
+    if not any(isinstance(f, NoTokenNotice) or type(f).__name__ == "NoTokenNotice" for f in log.filters):
+        log.addFilter(NoTokenNotice())
+
+
+def _bars_only_on_a_terminal() -> None:
+    """Progress bars of Hugging Face downloads only on a terminal: in a file or a pipe each update of a
+    bar is a line of its own. HF_HUB_DISABLE_PROGRESS_BARS, when set, decides instead."""
+    if sys.stderr.isatty() or "HF_HUB_DISABLE_PROGRESS_BARS" in os.environ:
+        return
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+    if "huggingface_hub" in sys.modules:
+        from huggingface_hub.utils import disable_progress_bars
+
+        disable_progress_bars()
+
+
 def main(argv=None) -> int:
+    if argv is None:                                    # the simdex command itself (not a call from Python)
+        _bars_only_on_a_terminal()
     argv = list(sys.argv[1:] if argv is None else argv)
+    _quiet_hub_notice()
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
+        return 0
+    if argv[0] in ("-V", "--version"):
+        from . import __version__
+
+        print(f"simdex {__version__} (pysimdex)")
         return 0
     cmd, rest = argv[0], argv[1:]
     if cmd == "convert":
         if not rest or rest[0] not in CONVERTERS:
-            print("usage: simdex convert {egodex,sharpadex,lerobot} [options]  (add --help after the source)")
-            return 2
+            print(CONVERT_USAGE)
+            return 0 if rest[:1] in (["-h"], ["--help"]) else 2
         return _run(CONVERTERS[rest[0]], rest[1:], f"simdex convert {rest[0]}")
     if cmd not in COMMANDS:
         print(f"unknown command {cmd!r}\n{__doc__}")
