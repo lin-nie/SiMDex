@@ -16,6 +16,7 @@ import pytest
 from simdex import descriptor as D
 from simdex import flow as F
 from simdex import pool as P
+from simdex.anchors import AnchorConfig
 from simdex.app import (HAND_BGR, Engine, Query, check_markdown, decode_video_bytes, default_frame,
                         motion_activity, skeleton_frames, view_axes)
 from simdex.retrieval import RetrievalConfig
@@ -393,9 +394,25 @@ def test_result_tiles_precompute_and_reload(engine, tmp_path):
     q = eng.example("robot/b")
     live = eng.search(q, entry["frame"], use_flow=False, media="cards")
     assert [[b["human_episode"], int(b["human_t"]), bool(b["mirrored"])] for b in live["best"]] == entry["best"]
-    again = Engine(engine.tmp / "pool", ex, flow=False, encode=fake_encode, out_dir=tmp_path / "o2",
-                   precomputed=tmp_path / "pre")
-    assert again.precomputed_dir == tmp_path / "pre" and Path(again.thumbnail("robot/a")).exists()
+    again = Engine(engine.tmp / "pool", ex, flow=False, rcfg=RetrievalConfig(k1=300, k2=20, threads=2),
+                   encode=fake_encode, out_dir=tmp_path / "o2", precomputed=tmp_path / "pre")
+    assert again.precomputed_dir == tmp_path / "pre" and set(again.precomputed) == {"robot/a", "robot/b"}
+    assert Path(again.thumbnail("robot/a")) == tmp_path / "pre" / "robot_a" / "thumb.jpg"
+    # made with other settings (here the paper's): the page searches instead of showing them as its own
+    paper = Engine(engine.tmp / "pool", ex, flow=False, rcfg=RetrievalConfig.paper(k1=300, k2=20),
+                   encode=fake_encode, out_dir=tmp_path / "o3", precomputed=tmp_path / "pre")
+    assert paper.precomputed == {} and paper.precomputed_dir == tmp_path / "pre"
+    assert Path(paper.thumbnail("robot/a")).parent == tmp_path / "o3"
+    raw = Engine(engine.tmp / "pool", ex, flow=False, rcfg=RetrievalConfig(k1=300, k2=20), encode=fake_encode,
+                 out_dir=tmp_path / "o5", precomputed=tmp_path / "pre", acfg=AnchorConfig.paper())
+    assert raw.precomputed == {}                                        # robot clips prepared otherwise (D19)
+    # a folder written before the settings were recorded was made with the defaults
+    page = json.loads((tmp_path / "pre" / "index.json").read_text())
+    del page["search_settings"]
+    (tmp_path / "pre" / "index.json").write_text(json.dumps(page))
+    old = Engine(engine.tmp / "pool", ex, flow=False, encode=fake_encode, out_dir=tmp_path / "o4",
+                 precomputed=tmp_path / "pre")
+    assert set(old.precomputed) == {"robot/a", "robot/b"}
     page = cards_html(entry["cards"])
     assert page.count("<video") == 4 and "/gradio_api/file=" in page and "<the>" not in page
     assert "muted" in page and "playsinline" in page and "poster=" in page
@@ -439,8 +456,9 @@ def test_examples_listed_first_open_at_their_frames_and_the_animation_shows_pair
             im.load()                                                       # the frame's duration is read here
             total += im.info["duration"]
         assert im.size == (2 * 320 + 48, 180 + 4 + 40)
-    assert len(shown_frames(D.H + 1)) == 21 and shown_frames(D.H + 1)[:4] == [0, 2, 3, 5]   # 2 of every 3
-    assert total == 2 * 21 * 100 + 2 * 600                              # both pairs, each held at its end
+    assert shown_frames(D.H + 1) == list(range(D.H + 1))               # 15 a second at half speed: every frame
+    assert len(shown_frames(D.H + 1, fps=10)) == 21 and shown_frames(D.H + 1, fps=10)[:4] == [0, 2, 3, 5]
+    assert total == 2 * 31 * 67 + 2 * 600                               # both pairs, each held at its end
 
     again = Engine(engine.tmp / "pool", ex, flow=False, encode=fake_encode, out_dir=tmp_path / "o2",
                    featured="robot/b", precomputed=tmp_path / "pre")

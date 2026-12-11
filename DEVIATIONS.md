@@ -15,14 +15,15 @@ D2, ... are the ones used in code comments.
 
 | What | Command line | Python |
 |---|---|---|
-| Stage II as in the paper (D16, D17) | `--paper` on `simdex search`, `simdex demo`, `simdex app`, `simdex mine`, `simdex selfcheck` | `RetrievalConfig.paper()` |
+| Stage I's 10,000 candidates and Stage II as in the paper (D16, D17, D18) | `--paper` on `simdex search`, `simdex demo`, `simdex app`, `simdex mine`, `simdex selfcheck` | `RetrievalConfig.paper()` |
 | Mirroring as in the paper (D5) | `simdex pool --paper`, then use the new pool | `PoolConfig(mirror_language=False)` |
+| Robot clips neither speed-filtered nor smoothed (D19) | `--paper` on `simdex search`, `simdex demo`, `simdex app`, `simdex mine` | `AnchorConfig.paper()` |
 
 **Same as the paper:** the hand description (per step, 42 numbers: for each hand the wrist motion,
 6, and the fingertips in the wrist frame, 15), 30 steps ahead at 30 fps; the preprocessing steps of
 the human pool in the paper's order; Stage I (distance between the normalized wrist-local fingertips,
 MiniLM language similarity, reciprocal-rank fusion 0.5/(60 + rank) + 0.5/(60 + rank), 10,000
-candidates); Stage II's rank sum, the best clip per human episode and 100 results per robot clip; the
+candidates in pools of up to 635,756 clips, D18); Stage II's rank sum, the best clip per human episode and 100 results per robot clip; the
 union over robot clips; Stage III only as a check (it never changes which human clips are retrieved).
 
 ## Changes from the paper
@@ -37,7 +38,7 @@ union over robot clips; Stage III only as a check (it never changes which human 
   the robot clip. Fingertip paths are added with equal weight, as in the paper.
 - **Why.** These parts are cosine similarities, so they ignore size: a hand resting on the table still
   shows a few millimetres of tracking jitter, and its cosine counted as much as the working hand's.
-  With the paper's setting, in 37% of the top 10 results for a robot clip the same hands were moving
+  With the paper's setting, in 36% of the top 10 results for a robot clip the same hands were moving
   and resting as in the robot clip; with this change, in 66%. The matched hands' amounts of motion
   also came closer (typically 2.6 times larger or smaller before, 1.7 times after). Both settings pass
   our human-to-human check: a human clip used as the query always finds its own episode first.
@@ -57,6 +58,28 @@ union over robot clips; Stage III only as a check (it never changes which human 
 - **Paper setting.** `--paper` (which also undoes D16). To drop only this part:
   `RetrievalConfig(components=("wr", "ft", "tr", "rot", "amt"))`.
 
+### D18. In large pools, Stage I passes more candidates on
+
+- **Paper.** Stage I passes 10,000 candidates to Stage II.
+- **Here.** 10,000 in pools of up to 635,756 clips (the EgoDex test split; the demo's pool is
+  smaller), and the same share, 1.57%, of a larger pool: 1,075,252 candidates for all of EgoDex
+  (68.4 million clips). Stage II ranks them all.
+- **Why.** All of EgoDex has 3,464 different instructions for its 68 million clips, so thousands of
+  clips share the instruction closest to the robot's (a median of 7,858 for our 22 robot examples, up
+  to 148,166). Tied clips share the best language rank (D7), and they filled nearly all of the 10,000
+  places whatever their hand pose: clips that move more alike never reached Stage II. With 1.57%, on
+  the same 22 robot clips at 95 moments, the top result's wrist path agreed better (cosine summed over
+  the hands, 1.10 → 1.26 of 2), its amount of motion came much closer (−1.43 → −0.83; 0 is equal),
+  its fingertip paths and speed profiles a little closer, and its language similarity fell a little
+  (0.57 → 0.52). Pools up to the test split's size are not affected.
+- **Speed.** Stage I measures the pose distance to every clip in blocks on up to 16 CPU threads and
+  then ranks only the clips that can still reach its top K_I; Stage II scores its candidates in
+  blocks on the same threads. The results are exactly those of ranking every clip one by one, with any
+  number of threads. On a 36-core server, a search of all of EgoDex takes about 4 s once the pool is
+  open and in memory (41 GB).
+- **Paper setting.** `--paper` (which also undoes D16 and D17); `RetrievalConfig(k1_fraction=0)` for
+  this change alone; `simdex mine --k1 N` for exactly N candidates.
+
 ### D5. Mirrored human episodes also swap "left" and "right" in their instructions
 
 - **Paper.** Each human episode is mirrored left–right at random, replacing the original.
@@ -66,6 +89,21 @@ union over robot clips; Stage III only as a check (it never changes which human 
 - **Why.** About 10% of EgoDex instructions name a hand ("with the right hand"). Without the swap, a
   mirrored episode's text names one hand while its motion uses the other.
 - **Paper setting.** `simdex pool --paper` (it builds a new pool), or `PoolConfig(mirror_language=False)`.
+
+### D19. Robot clips are filtered and smoothed like human ones
+
+- **Paper.** The wrist-speed filter and the smoothing are steps of the EgoDex preprocessing (Sec. 3.1,
+  App. B.1). Robot data is recovered by forward kinematics and then goes through the same description
+  and slicing as the human data, without these two steps.
+- **Here.** Robot clips, and uploaded ones, get the same wrist-speed filter (D3) and smoothing (D4) as
+  the human pool. They are never mirrored.
+- **Why.** Both sides are then compared after the same filtering. On SharpaDex the speed filter removes
+  no frame. The smoothing moves fingertip paths little but reorders close candidates: for 40 random
+  SharpaDex clips on the EgoDex test split, it moves a clip's fingertip paths by 0.4 mm at the median
+  (1.9 mm at most), and leaving it out changes the first result for 17 of the 40 clips with our
+  settings and for 24 with the paper's.
+- **Paper setting.** `--paper` (which also undoes D16, D17 and D18); `AnchorConfig.paper()` for this
+  change alone.
 
 ### Additions that leave the paper's cases unchanged
 
@@ -97,10 +135,12 @@ union over robot clips; Stage III only as a check (it never changes which human 
   also stands in for the paper's quality filter, whose thresholds are not given. On the EgoDex test
   split, 6.5% of hand-frames have a confidence below 0.5, and the speed cap only removes tracking
   jumps (99.99% of wrist speeds are below 1.7 m/s). Episodes without confidences are kept. Options:
-  `simdex convert egodex --min-hand-conf`, `simdex pool --max-wrist-speed`.
+  `simdex convert egodex --min-hand-conf`, `simdex pool --max-wrist-speed`. The last 30 frames of an
+  episode start no clip, as their next 30 frames are not all there; the paper masks steps past the
+  end of an episode, which suggests that it may keep such clips, but it does not say.
 - **D4. Smoothing.** Savitzky–Golay, 9 frames, order 2, within each run of valid frames (never across
   a gap), for wrist and fingertip positions and the wrist rotations (made orthonormal again
-  afterwards). On the EgoDex test split it moves the wrist by 0.1 mm at the median (2.7 mm at the 99th
+  afterwards). On the EgoDex test split it moves the wrist by 0.1 mm at the median (2.8 mm at the 99th
   percentile) and keeps the peaks of fast motions better than a moving average.
 - **D6. Speed profiles.** The paper's operator turns 30 per-step speeds into 10 numbers. For rotation
   we use the angle actually turned in each step (not the difference of rotation vectors, which also
@@ -109,7 +149,8 @@ union over robot clips; Stage III only as a check (it never changes which human 
   zero profile, whose similarity is 0.
 - **D7. Ties.** Many human episodes share one instruction, so language ranks often tie. Tied clips
   share a rank (1 + the number of clips strictly better); remaining ties are broken by the pose rank,
-  then by the clip's index, so that results are reproducible.
+  then by the clip's index, so that results are reproducible. Stage II ranks each part the same way
+  and orders clips with the same rank sum by their Stage I rank, then by index.
 - **D8. Which robot frames are searched.** For mining, every frame whose next 30 frames have a valid
   hand (`--stride` keeps every n-th). Each frame is searched on its own; the result is the union, each
   human clip once.

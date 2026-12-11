@@ -1,6 +1,6 @@
 # Publishes the package to PyPI (https://pypi.org/project/pysimdex/) when a version tag is pushed:
-#   git tag -a v0.2.0 -m "pysimdex 0.2.0" && git push origin v0.2.0
-# The tag must match simdex.__version__ (here 0.2.0), or nothing is published.
+#   git tag -a vX.Y.Z -m "pysimdex X.Y.Z" && git push origin vX.Y.Z
+# The tag must match simdex.__version__ (X.Y.Z), or nothing is published.
 # Trusted Publishing: PyPI accepts uploads from this workflow file of lin-nie/SiMDex, run in the GitHub
 # environment "pypi". No token or password is stored anywhere.
 name: Publish to PyPI

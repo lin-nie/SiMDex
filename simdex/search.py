@@ -30,11 +30,14 @@ def format_table(rows: list[list], columns: list[str] = COLUMNS, width: int = 48
 
 def run(pool: Path, episode: Path, frame: int | None = None, top: int = 3, video: Path | None = None,
         flow: bool = True, engine: Engine | None = None, paper: bool = False, log=print) -> dict:
-    """paper: the paper's Stage II (four components, equal hand weights; see DEVIATIONS.md)."""
+    """paper: the paper's settings (Stage II's four components with equal hand weights, 10,000 Stage I
+    candidates in any pool, robot clips neither speed-filtered nor smoothed; see DEVIATIONS.md)."""
+    from .anchors import AnchorConfig
     from .retrieval import RetrievalConfig
 
     t0 = time.time()
-    engine = engine or Engine(pool, None, flow=flow, rcfg=RetrievalConfig.paper() if paper else None)
+    engine = engine or Engine(pool, None, flow=flow, rcfg=RetrievalConfig.paper() if paper else None,
+                              acfg=AnchorConfig.paper() if paper else None)
     q = engine.load(episode)
     log(check_markdown(q.check).replace("**", ""))
     if q.frames.size == 0:
@@ -76,7 +79,9 @@ def main(argv=None) -> int:
                     help="the video of the clips side by side (default: %(default)s in the current folder)")
     ap.add_argument("--json", type=Path, default=None, help="also write the result as JSON")
     ap.add_argument("--no-flow", action="store_true", help="skip Stage III")
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings: Stage II's four components with equal hand weights, "
+                         "10,000 Stage I candidates, robot clips neither speed-filtered nor smoothed")
     args = ap.parse_args(argv)
     out = run(args.pool, args.episode, args.frame, args.top, args.video, flow=not args.no_flow, paper=args.paper)
     if args.json:

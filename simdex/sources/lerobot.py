@@ -45,7 +45,8 @@ One command downloads what is needed, converts and checks (`simdex convert lerob
 --dataset: a local dataset folder, a dataset on the Hugging Face Hub (OWNER/NAME), or a folder inside
 one (OWNER/NAME/SUBFOLDER); from the Hub, only meta/ and the files of the episodes to convert are
 downloaded, and the episodes must be named (--episodes; --all for every one). --spec: a spec file, or the name of one shipped with simdex (configs/lerobot/:
-sharpadex_wave, humanoid_everyday_h1). Every file written is then checked as tools/simdex_check.py does.
+sharpadex_wave, humanoid_everyday_h1, unitree_g1_wbt_inspire, unitree_g1_wbt_brainco). Every file written is then
+checked as tools/simdex_check.py does.
 """
 from __future__ import annotations
 

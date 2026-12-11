@@ -278,7 +278,7 @@ def run_report_markdown(run_dir: Path) -> str:
              f"Created {run['created']}; pool `{pool_dir.name}` ({run['pool_samples']:,} samples); "
              f"{len(run['files'])} anchor episode files; stride {run['anchor_config']['stride']}; "
              f"Stage II components {', '.join(run['retrieval_config']['components'])} "
-             f"(hands: {run['retrieval_config']['hand_weighting']}); K_I {run['retrieval_config']['k1']:,}, "
+             f"(hands: {run['retrieval_config']['hand_weighting']}); K_I {t.get('n_candidates', run['retrieval_config']['k1']):,}, "
              f"K_II {run['retrieval_config']['k2']}; Stage III {'on' if run['stage3'] else 'off'}.", "",
              "| quantity | value |", "|---|---|",
              f"| anchors | {run['anchors']:,} |",

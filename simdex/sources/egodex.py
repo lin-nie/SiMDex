@@ -99,6 +99,21 @@ def episode_id(task: str, index: str, split: str = "test") -> str:
     return f"{task}/{index}" if split == "test" else f"{split}/{task}/{index}"
 
 
+def descriptions(attrs) -> tuple[str, list[str]]:
+    """An episode's instruction and its alternatives (D14). Reversible tasks carry a second description
+    (llm_description2): used alone when which_llm_description says 2, left out when it says 1, and
+    otherwise kept as an alternative, so that a candidate's language similarity is the better of the two."""
+    desc1 = attrs.get("llm_description") or attrs.get("description") or attrs.get("task", "")
+    desc2 = attrs.get("llm_description2")
+    which = attrs.get("which_llm_description")
+    if isinstance(desc2, str) and desc2.strip() and desc2 != "None":
+        if str(which) == "2":
+            return str(desc2), []
+        if str(which) != "1":
+            return str(desc1), [desc2]
+    return str(desc1), []
+
+
 def read_episode(h5_path: Path, cfg: EgoDexConfig = EgoDexConfig(), split: str = "test") -> dict:
     """Read one EgoDex episode and return simdex-format arrays plus metadata. split: the part of
     EgoDex it belongs to (test, part1 ... part5, extra), which goes into its episode ID."""
@@ -136,15 +151,8 @@ def read_episode(h5_path: Path, cfg: EgoDexConfig = EgoDexConfig(), split: str =
         valid[:, i] = finite & ok
     cam_body = np.einsum("ij,njk->nik", np.linalg.inv(Tb), camera)
 
-    desc1 = attrs.get("llm_description") or attrs.get("description") or attrs.get("task", "")
-    desc2 = attrs.get("llm_description2")
+    desc1, alternatives = descriptions(attrs)
     which = attrs.get("which_llm_description")
-    alternatives = []
-    if isinstance(desc2, str) and desc2.strip() and desc2 != "None":
-        if str(which) == "2":
-            desc1 = desc2
-        elif str(which) != "1":
-            alternatives = [desc2]
     task_name = attrs.get("task") or h5_path.parent.name
     meta = {
         "format": "simdex-format/0.1",

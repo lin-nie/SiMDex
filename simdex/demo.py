@@ -31,7 +31,9 @@ def main(argv=None) -> int:
     ap.add_argument("--no-video", action="store_true", help="EgoDex pose files only: faster, no Stage III, drawn human clips")
     ap.add_argument("--season", default=ROBOT_SEASON, help="SharpaDex TASK/SEASON for the robot examples")
     ap.add_argument("--episode", type=int, default=ROBOT_EPISODE, help="the episode the page opens with")
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings: Stage II's four components with equal hand weights, "
+                         "10,000 Stage I candidates, robot clips neither speed-filtered nor smoothed")
     ap.add_argument("--workers", type=int, default=None, help="processes (default: up to 8)")
     ap.add_argument("--host", default="127.0.0.1", help="default: this machine only")
     ap.add_argument("--port", type=int, default=7860)

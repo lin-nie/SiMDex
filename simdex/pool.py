@@ -4,9 +4,14 @@ The same steps run for every source, after the source converter (which did the
 body frame and source-specific validity, App. B.1 steps (i) and part of (ii)):
 
   resample to 30 fps (D11) -> wrist-speed filter (rest of (ii), D3)
-  -> temporal smoothing ((iii), D4) -> wrist-local retargeting ((iv))
+  -> temporal smoothing ((iii), D4)
   -> random left-right mirror per episode ((v), D5; human pools only)
+  -> wrist-local retargeting ((iv))
   -> slicing at unit stride: a sample is frame t plus 30 future steps.
+
+The paper retargets (iv) before it mirrors (v). The order does not matter: the fingertips of a mirrored
+episode, taken in its mirrored wrist frames, are the wrist-local fingertips mirrored
+(tests/test_descriptor.py).
 
 A pool is a folder of arrays that can be memory-mapped:
 
@@ -40,7 +45,7 @@ TARGET_FPS = 30.0
 
 @dataclass
 class PoolConfig:
-    max_wrist_speed: float = 2.5     # D3, m/s; frames entering or leaving a faster step are invalid
+    max_wrist_speed: float | None = 2.5   # D3, m/s; frames entering or leaving a faster step are invalid (None: off)
     smooth_window: int = 9           # D4, frames at 30 fps (odd); 0 disables smoothing
     smooth_order: int = 2            # D4, Savitzky-Golay polynomial order
     mirror: bool = True              # D5, random left-right mirror per episode (human pools)
@@ -117,9 +122,13 @@ def resample(ep: dict, fps: float = TARGET_FPS) -> dict:
     return out
 
 
-def speed_filter(wrist_pos: np.ndarray, valid: np.ndarray, max_speed: float, fps: float = TARGET_FPS) -> np.ndarray:
-    """Mark frames invalid when the wrist moves faster than max_speed into or out of them (D3)."""
+def speed_filter(wrist_pos: np.ndarray, valid: np.ndarray, max_speed: float | None,
+                 fps: float = TARGET_FPS) -> np.ndarray:
+    """Mark frames invalid when the wrist moves faster than max_speed into or out of them (D3); None: no
+    filter."""
     valid = valid.copy()
+    if max_speed is None:
+        return valid
     step = np.linalg.norm(np.diff(wrist_pos.astype(np.float64), axis=0), axis=-1) * fps   # (T-1, 2)
     both = valid[1:] & valid[:-1]
     fast = both & (step > max_speed)
@@ -360,6 +369,24 @@ def pool_stats(eps: list[dict], out: dict, n_files: int, errors: list) -> dict:
 
 # ---------------------------------------------------------------- load
 
+def instruction_pairs(sample_text: np.ndarray, sample_episode: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The distinct rows of sample_text (instruction pairs, sorted), each sample's row among them and
+    the samples per row: np.unique(sample_text, axis=0, return_inverse=True, return_counts=True). When
+    the samples of each run of one episode share a row, as build_pool writes them, only one row per run
+    is compared (np.unique over the 68 million samples of all of EgoDex takes a minute)."""
+    n = sample_text.shape[0]
+    start = np.flatnonzero(np.r_[True, sample_episode[1:] != sample_episode[:-1]]) if n else np.zeros(0, np.int64)
+    length = np.diff(np.r_[start, n])
+    first = sample_text[start]
+    if n and np.array_equal(np.repeat(first, length, axis=0), sample_text):
+        pairs, inv = np.unique(first, axis=0, return_inverse=True)
+        idx = np.int32 if pairs.shape[0] < 2**31 else np.int64
+        pair_of = np.repeat(inv.ravel().astype(idx), length)
+        return pairs, pair_of, np.bincount(pair_of, minlength=pairs.shape[0])
+    pairs, inv, counts = np.unique(sample_text, axis=0, return_inverse=True, return_counts=True)
+    return pairs, inv.ravel(), counts
+
+
 class Pool:
     """A built pool, memory-mapped. Provides what simdex.retrieval needs."""
 
@@ -370,8 +397,8 @@ class Pool:
                   "sample_episode", "sample_t", "sample_text", "phat", "w_tr", "w_rot", "text_emb"):
             # plain ndarray views of the mapped files: indexing them skips np.memmap's Python overhead
             setattr(self, k, np.load(self.path / f"{k}.npy", mmap_mode=mode).view(np.ndarray))
-        pairs, inv, counts = np.unique(np.asarray(self.sample_text), axis=0, return_inverse=True, return_counts=True)
-        self._lang_pairs, self._lang_pair_of, self._lang_pair_count = pairs, inv.ravel(), counts
+        self._lang_pairs, self._lang_pair_of, self._lang_pair_count = instruction_pairs(
+            np.asarray(self.sample_text), np.asarray(self.sample_episode))
         self.texts = json.loads((self.path / "texts.json").read_text())
         self.episodes = json.loads((self.path / "episodes.json").read_text())
         self.meta = json.loads((self.path / "meta.json").read_text())
@@ -386,15 +413,21 @@ class Pool:
         s = np.where(ids >= 0, sim_text[np.maximum(ids, 0)], -np.inf)
         return s.max(axis=1)
 
+    def lang_pair_sims(self, sim_text: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Per distinct instruction pair, the best similarity of its instructions (D14); with each
+        sample's pair and the number of samples of each pair."""
+        p = self._lang_pairs
+        ps = np.where(p >= 0, sim_text[np.maximum(p, 0)], -np.inf).max(axis=1)
+        return ps, self._lang_pair_of, self._lang_pair_count
+
     def lang_ranks(self, sim_text: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """sample_lang_sim and its competition rank (descending), computed once per distinct
         instruction pair instead of per sample."""
         from .retrieval import group_competition_rank
 
-        p = self._lang_pairs
-        ps = np.where(p >= 0, sim_text[np.maximum(p, 0)], -np.inf).max(axis=1)
-        pr = group_competition_rank(ps, self._lang_pair_count, descending=True)
-        return ps[self._lang_pair_of], pr[self._lang_pair_of]
+        ps, pair_of, counts = self.lang_pair_sims(sim_text)
+        pr = group_competition_rank(ps, counts, descending=True)
+        return ps[pair_of], pr[pair_of]
 
     def stage2_features(self, idx: np.ndarray) -> dict:
         """Stage II features of samples `idx`, cut from the frame arrays (only their own windows are read)."""
@@ -445,7 +478,8 @@ def main(argv=None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(description="Build a SiMDex pool from SiMDex-format files")
-    ap.add_argument("--src", type=Path, action="append", required=True, help="folder of *.simdex.npz (recursive)")
+    ap.add_argument("--src", type=Path, action="append", required=True,
+                    help="folder of *.simdex.npz (recursive); repeat for more folders, e.g. one per EgoDex part")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--robot", action="store_true", help="robot/anchor pool: no mirroring, hands as available")
     ap.add_argument("--workers", type=int, default=8)

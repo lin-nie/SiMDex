@@ -1,7 +1,7 @@
 """Mine human samples for robot anchors: Stage I and II for every anchor, Stage III where there
 is video, then the union.
 
-    python -m simdex.mine --pool POOL_DIR --display work/reports/a2/display_episodes_seed0.json \\
+    python -m simdex.mine --pool POOL_DIR --display EPISODES.json \\
         [--stride 1] --out RESULTS_DIR [--flow] [--workers 8] [--csv]
     python -m simdex.mine --pool POOL_DIR --season TASK/SEASON --out RESULTS_DIR ...
     python -m simdex.mine --pool POOL_DIR --episode FILE.simdex.npz [--frames 120,450] --out RESULTS_DIR
@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +25,7 @@ import pandas as pd
 from .anchors import AnchorConfig, episode_anchors
 from .descriptor import H as D_H
 from .pool import Pool
-from .retrieval import STAGE2_COMPONENTS, RetrievalConfig, competition_rank, stage1, stage2
+from .retrieval import STAGE2_COMPONENTS, RetrievalConfig, _cpus, competition_rank, stage1, stage1_size, stage2
 from .workers import process_pool
 
 
@@ -100,7 +100,7 @@ def mine(pool: Pool, anchors, cfg: RetrievalConfig | None = None, flow=None) -> 
     """Stage I and II for every anchor; Stage III too when `flow` (a simdex.flow.FlowScorer) is given."""
     cfg = cfg or RetrievalConfig()
     per_anchor, times = mine_rows(pool, anchors, cfg, flow)
-    return per_anchor, union_table(per_anchor), summarize_times(times, int(min(cfg.k1, len(pool))))
+    return per_anchor, union_table(per_anchor), summarize_times(times, int(min(stage1_size(cfg, len(pool)), len(pool))))
 
 
 _W: dict = {}
@@ -128,6 +128,8 @@ def mine_parallel(pool_dir: Path, anchors, cfg: RetrievalConfig, use_flow: bool,
     reading the same robot video for Stage III)."""
     chunks = [anchors[i:i + chunk] for i in range(0, len(anchors), chunk)]
     parts, times = [], {"stage1": [], "stage2": [], "stage3": []}
+    if cfg.threads == 0:                         # the workers share the CPUs (results do not depend on it)
+        cfg = replace(cfg, threads=max(1, _cpus() // max(1, workers)))
     with process_pool(workers, initializer=_init_worker, initargs=(pool_dir, cfg, use_flow, whole_video)) as ex:
         for df, t in ex.map(_mine_chunk, chunks):
             parts.append(df)
@@ -135,7 +137,7 @@ def mine_parallel(pool_dir: Path, anchors, cfg: RetrievalConfig, use_flow: bool,
                 times[k].extend(t[k])
     per_anchor = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
     n = len(np.load(Path(pool_dir) / "sample_frame.npy", mmap_mode="r"))
-    return per_anchor, union_table(per_anchor), summarize_times(times, int(min(cfg.k1, n)))
+    return per_anchor, union_table(per_anchor), summarize_times(times, int(min(stage1_size(cfg, n), n)))
 
 
 def display_files(display_json: Path) -> list[Path]:
@@ -161,9 +163,12 @@ def main(argv=None) -> int:
     g.add_argument("--season", help="every episode of a converted SharpaDex season, TASK/SEASON")
     ap.add_argument("--frames", default=None, help="comma-separated anchor frames (with a single --episode)")
     ap.add_argument("--stride", type=int, default=AnchorConfig.stride, help="every n-th frame is an anchor (D8)")
-    ap.add_argument("--k1", type=int, default=RetrievalConfig.k1)
+    ap.add_argument("--k1", type=int, default=None,
+                    help="Stage I candidates per anchor (default: 10,000, or 1.57%% of a larger pool; D18)")
     ap.add_argument("--k2", type=int, default=RetrievalConfig.k2)
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings: Stage II's four components with equal hand weights, "
+                         "10,000 Stage I candidates, robot clips neither speed-filtered nor smoothed")
     ap.add_argument("--flow", action="store_true", help="Stage III from the pool's flow cache (anchors with video)")
     ap.add_argument("--workers", type=int, default=0, help="worker processes (0: in this process)")
     ap.add_argument("--out", type=Path, required=True)
@@ -178,8 +183,10 @@ def main(argv=None) -> int:
     frames = [int(x) for x in args.frames.split(",")] if args.frames else None
     if frames is not None and len(files) != 1:
         raise SystemExit("--frames needs exactly one --episode")
-    acfg = AnchorConfig(stride=args.stride)
-    rcfg = (RetrievalConfig.paper if args.paper else RetrievalConfig)(k1=args.k1, k2=args.k2)
+    acfg = (AnchorConfig.paper if args.paper else AnchorConfig)(stride=args.stride)
+    rcfg = (RetrievalConfig.paper if args.paper else RetrievalConfig)(k2=args.k2)
+    if args.k1 is not None:
+        rcfg = replace(rcfg, k1=args.k1, k1_fraction=0.0)
     t0 = time.perf_counter()
     anchors = [a for f in files for a in episode_anchors(f, acfg, frames=frames)]
     t_anchor = time.perf_counter() - t0

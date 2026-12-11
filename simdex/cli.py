@@ -40,7 +40,8 @@ CONVERTERS = {"egodex": "simdex.sources.egodex", "sharpadex": "simdex.sources.sh
 CONVERT_USAGE = """usage: simdex convert SOURCE [options]     (simdex convert SOURCE --help: the options)
 
   lerobot    a LeRobot dataset with a URDF, a local folder or on the Hugging Face Hub (a spec maps its
-             columns to the robot's joints; two are bundled: sharpadex_wave, humanoid_everyday_h1)
+             columns to the robot's joints; bundled: sharpadex_wave, humanoid_everyday_h1,
+             unitree_g1_wbt_inspire, unitree_g1_wbt_brainco)
   egodex     EgoDex (Apple), from a local copy (EGODEX_DIR)
   sharpadex  SharpaDex v1.0 (Sharpa Robotics), from a local copy (SHARPADEX_DIR)"""
 

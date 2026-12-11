@@ -1,0 +1,85 @@
+# Runs the tests on every push to a branch and on every pull request, on Linux with Python 3.10, 3.11
+# and 3.12, and once more from the source distribution, which must carry the tests and what they need
+# (MANIFEST.in). Tests that need EgoDex, SharpaDex or a built pool skip themselves: the runner has none
+# of them. Pull requests run with `pull_request` (never `pull_request_target`): the proposed code gets
+# a read-only token and no secret; this workflow uses none. Version tags (v*) are handled by
+# publish.yml, which builds, checks and publishes the package.
+name: Tests
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions: {}
+
+# a newer push to the same branch cancels the run of an older one
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          # everything but the project page in docs/ (about 2 GB, not needed by the tests)
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the package with its test dependencies (PyTorch for the CPU)
+        run: python -m pip install --quiet ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Run the tests
+        run: python -m pytest -q -rs tests
+
+  sdist:
+    name: From the source distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build the source distribution and unpack it
+        run: |
+          python -m pip install --quiet build
+          python -m build --sdist --outdir "$RUNNER_TEMP/dist"
+          mkdir "$RUNNER_TEMP/sdist"
+          tar -xzf "$RUNNER_TEMP"/dist/pysimdex-*.tar.gz -C "$RUNNER_TEMP/sdist" --strip-components 1
+
+      - name: Install it with its test dependencies (PyTorch for the CPU)
+        working-directory: ${{ runner.temp }}/sdist
+        run: python -m pip install --quiet ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Run its tests
+        working-directory: ${{ runner.temp }}/sdist
+        run: python -m pytest -q -rs tests

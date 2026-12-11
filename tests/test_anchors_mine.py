@@ -60,6 +60,56 @@ def test_episode_anchors_features_hands_and_text(robot_file):
     assert len(episode_anchors(robot_file, AnchorConfig(stride=30), encode=fake_encode)) == len(anchors[::30])
 
 
+def test_robot_clips_are_speed_filtered_and_smoothed_within_runs_but_not_mirrored(tmp_path):
+    """D19, against numbers worked out here: a left wrist 0.3 m off on frame 60 (9 m/s) drops frames
+    59-61 of that hand; positions are smoothed by Savitzky-Golay, 9 frames, order 2, within each run of
+    valid frames (never across the gap); the hands are never swapped. smooth_window=0 turns the
+    smoothing off; AnchorConfig.paper() turns off both, as in the paper."""
+    from scipy.signal import savgol_filter
+
+    from test_pool import OPEN_LEFT, OPEN_RIGHT
+
+    T = 120
+    rng = np.random.default_rng(5)
+    wave = 0.05 * np.sin(2 * np.pi * 0.5 * np.arange(T) / 30.0)[:, None]
+    wp, ft = np.zeros((T, 2, 3)), np.zeros((T, 2, 5, 3))
+    for h, (side, local) in enumerate(((1.0, OPEN_LEFT), (-1.0, OPEN_RIGHT))):
+        wp[:, h] = np.array([0.4, 0.2 * side, 0.1]) + wave + rng.normal(0, 0.002, (T, 3))
+        ft[:, h] = wp[:, h, None] + local[None] + rng.normal(0, 0.002, (T, 5, 3))
+    wp[60, 0, 0] += 0.3                                                    # 9 m/s into and out of frame 60
+    ep = synth_episode(5, T=T, task="move the cup", episode_id="robot/noisy")
+    ep.update(wrist_pos=wp.astype(np.float32), fingertips=ft.astype(np.float32),
+              wrist_rot=np.tile(np.eye(3, dtype=np.float32), (T, 2, 1, 1)))   # wrists that do not turn
+    f = tmp_path / "noisy.simdex.npz"
+    np.savez_compressed(f, **ep)
+    wp, ft = ep["wrist_pos"].astype(np.float64), ep["fingertips"].astype(np.float64)
+    swp, sft = wp.copy(), ft.copy()
+    for h, runs in ((0, [(0, 59), (62, T)]), (1, [(0, T)])):
+        for s, e in runs:
+            swp[s:e, h] = savgol_filter(wp[s:e, h], 9, 2, axis=0)
+            sft[s:e, h] = savgol_filter(ft[s:e, h], 9, 2, axis=0)
+
+    def expect(a, t, wp, ft):
+        k = np.arange(t + 1, t + 31)
+        for h in range(2):
+            np.testing.assert_allclose(a.F_wr[h], wp[k, h] - wp[t, h], atol=1e-6)
+            np.testing.assert_allclose(a.F_ft[h], (ft[k, h] - wp[k, h, None]).reshape(30, 15), atol=1e-6)
+
+    got = {a.meta["t"]: a for a in episode_anchors(f, AnchorConfig(), frames=[10, 40, 62], encode=fake_encode)}
+    assert got[40].hands.tolist() == [False, True]                         # its next 30 frames hold 59-61
+    for t in (10, 62):
+        assert got[t].hands.tolist() == [True, True]
+        expect(got[t], t, swp, sft)
+    np.testing.assert_allclose(got[10].F_ft[0].reshape(30, 5, 3).mean(0), OPEN_LEFT, atol=0.002)   # left stays left
+    raw = episode_anchors(f, AnchorConfig(smooth_window=0), frames=[10], encode=fake_encode)[0]
+    expect(raw, 10, wp, ft)
+    assert np.abs(raw.F_ft - got[10].F_ft).max() > 1e-3                    # the smoothing did something
+    paper = {a.meta["t"]: a for a in episode_anchors(f, AnchorConfig.paper(), frames=[10, 40], encode=fake_encode)}
+    assert paper[40].hands.tolist() == [True, True]                        # no speed filter: 59-61 stay
+    for t in (10, 40):
+        expect(paper[t], t, wp, ft)                                         # and no smoothing
+
+
 @pytest.fixture(scope="module")
 def small_pool(tmp_path_factory):
     d = tmp_path_factory.mktemp("minepool")
@@ -89,6 +139,43 @@ def test_mine_tables(robot_file, small_pool):
     assert (union.set_index("sample")["rank"] == best.loc[union["sample"]].values).all()
     assert union["n_anchors"].sum() == len(per_anchor)
     assert timings["anchors"] == len(anchors) and timings["stage1_s"]["n"] == len(anchors)
+
+
+def test_mine_in_worker_processes_gives_the_same_tables(robot_file, small_pool):
+    import pandas as pd
+
+    from simdex.mine import mine_parallel
+
+    anchors = episode_anchors(robot_file, AnchorConfig(stride=7), encode=fake_encode)
+    cfg = RetrievalConfig(k1=50, k2=10)
+    one, one_union, _ = mine(small_pool, anchors, cfg)
+    many, many_union, _ = mine_parallel(small_pool.path, anchors, cfg, use_flow=False, workers=2, chunk=5)
+    assert len(anchors) > 10 and len(one) > 0
+    pd.testing.assert_frame_equal(one.reset_index(drop=True), many.reset_index(drop=True))
+    pd.testing.assert_frame_equal(one_union.reset_index(drop=True), many_union.reset_index(drop=True))
+
+
+def test_mine_k1_is_exact_when_given_and_grows_with_the_pool_otherwise(robot_file, small_pool, tmp_path, monkeypatch):
+    import simdex.mine as M
+
+    anchors = episode_anchors(robot_file, AnchorConfig(stride=40), encode=fake_encode)[:1]
+    n = len(small_pool)
+    _, _, t = mine(small_pool, anchors, RetrievalConfig(k1=10, k1_fraction=0.5, k2=4))
+    assert t["n_candidates"] == min(max(10, round(0.5 * n)), n)
+    monkeypatch.setattr(M, "episode_anchors",
+                        lambda f, cfg, frames=None: episode_anchors(f, cfg, frames=frames, encode=fake_encode))
+    args = ["--pool", str(small_pool.path), "--episode", str(robot_file), "--frames", "10", "--k2", "3"]
+    M.main(args + ["--k1", "7", "--out", str(tmp_path / "given")])
+    run = json.loads((tmp_path / "given" / "run.json").read_text())
+    assert (run["retrieval_config"]["k1"], run["retrieval_config"]["k1_fraction"]) == (7, 0.0)
+    assert run["timings"]["n_candidates"] == 7
+    M.main(args + ["--out", str(tmp_path / "default")])
+    run = json.loads((tmp_path / "default" / "run.json").read_text())
+    assert run["retrieval_config"]["k1_fraction"] == RetrievalConfig().k1_fraction > 0
+    assert run["timings"]["n_candidates"] == min(10_000, n)
+    from simdex.figures import run_report_markdown
+
+    assert f"K_I {min(10_000, n):,}," in run_report_markdown(tmp_path / "default")   # as used, not as asked
 
 
 def test_union_table_tie_break():

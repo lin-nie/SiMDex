@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Compare Stage II settings on our own checks (the numbers behind D16 and D17 in DEVIATIONS.md).
 
-For each setting, on random robot anchors (every --stride-th frame of the display episodes) and
-random human queries from the pool:
+For each setting, on random robot anchors (every --stride-th frame of the display episodes; for
+"paper", neither speed-filtered nor smoothed, as with --paper, D19) and random human queries from the
+pool:
 
 * self@1           human query: its own episode ranked first (must be 1.0);
 * same_task@10     human query, language switched off: share of the top 10 other episodes that
@@ -65,7 +66,9 @@ def main(argv=None) -> int:
     pool = Pool(args.pool)
     ep_of = np.asarray(pool.sample_episode)
     task_of_ep = np.array([e["episode_id"].split("/")[0] for e in pool.episodes])
-    anchors = [a for f in display_files(args.display) for a in episode_anchors(f, AnchorConfig(stride=args.stride))]
+    files = display_files(args.display)
+    anchors = [a for f in files for a in episode_anchors(f, AnchorConfig(stride=args.stride))]
+    paper_anchors = [a for f in files for a in episode_anchors(f, AnchorConfig.paper(stride=args.stride))]
     queries = np.sort(np.random.default_rng(args.seed).choice(len(pool), args.n, replace=False))
     out = {"pool": str(args.pool), "display": str(args.display), "stride": args.stride, "robot_anchors": len(anchors),
            "human_queries": int(args.n), "seed": args.seed, "settings": {}}
@@ -73,7 +76,7 @@ def main(argv=None) -> int:
     for name, cfg in SETTINGS.items():
         r = {"robot_hands_agree": [], "robot_lang_cos": [], "robot_log_path_ratio": [],
              "self@1": [], "same_task@10": [], "human_hands_agree": []}
-        for a in anchors:
+        for a in (paper_anchors if name == "paper" else anchors):
             res = top10(pool, a, cfg)
             r["robot_hands_agree"].append(agree(res))
             r["robot_lang_cos"].append(float(np.median(res["sim_lang"][:10])))

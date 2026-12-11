@@ -2,7 +2,7 @@
 
 Skipped when SIMDEX_WORK is not set or holds no converted files. Above MAX_FILES files a
 fixed random sample is checked, to keep `make check` short; every file is checked right
-after each conversion (`tools/simdex_check.py --workers 16`, report in work/reports/).
+after each conversion (`tools/simdex_check.py --workers 16`).
 """
 from __future__ import annotations
 

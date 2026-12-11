@@ -28,7 +28,7 @@ from simdex.anchors import AnchorConfig, episode_anchors  # noqa: E402
 from simdex.app import Engine, default_frame  # noqa: E402
 from simdex.mine import mine_rows  # noqa: E402
 from simdex.pool import Pool  # noqa: E402
-from simdex.retrieval import RetrievalConfig, stage1  # noqa: E402
+from simdex.retrieval import RetrievalConfig, stage1, stage1_size  # noqa: E402
 
 SIMS = ("s_ft", "s_wr", "s_tr", "s_rot", "s_amt", "sim_lang")
 NAMES = {"s_ft": "fingertip path", "s_wr": "wrist path", "s_tr": "speed profile", "s_rot": "turning profile",
@@ -41,7 +41,7 @@ def egodex_part(episode_id: str) -> str:
 
 
 def run_pool(pool: Pool, anchors: dict, rcfg: RetrievalConfig, top: int) -> dict:
-    """Stage I and II of every example in one pool, with the pool's own Stage I size (rcfg.k1)."""
+    """Stage I and II of every example in one pool, with the pool's own Stage I size (stage1_size)."""
     out = {}
     for label, a in anchors.items():
         rows, times = mine_rows(pool, [a], rcfg)
@@ -156,9 +156,11 @@ def main(argv=None) -> int:
     ap.add_argument("--examples", type=Path, required=True, help="folder of robot examples (SiMDex files)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--top", type=int, default=10, help="results kept per example and pool")
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (RetrievalConfig.paper())")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings (RetrievalConfig.paper(), AnchorConfig.paper())")
     k1 = ap.add_mutually_exclusive_group()
-    k1.add_argument("--k1", type=int, default=None, help="Stage I candidates (default 10,000)")
+    k1.add_argument("--k1", type=int, default=None,
+                    help="Stage I candidates (default: 10,000, or 1.57%% of a larger pool; D18)")
     k1.add_argument("--k1-fraction", type=float, default=None,
                     help="Stage I candidates as a share of each pool's samples, e.g. 0.0157")
     ap.add_argument("--no-recall-check", action="store_true", help="skip the second Stage I run (recall_check)")
@@ -166,21 +168,25 @@ def main(argv=None) -> int:
     pools = dict(p.split("=", 1) for p in args.pool)
 
     first = Path(next(iter(pools.values())))
-    eng = Engine(first, args.examples, flow=False, out_dir=tempfile.mkdtemp(prefix="compare_pools_"))
+    acfg = AnchorConfig.paper() if args.paper else AnchorConfig()
+    eng = Engine(first, args.examples, flow=False, out_dir=tempfile.mkdtemp(prefix="compare_pools_"), acfg=acfg)
     anchors, frames, texts = {}, {}, {}
     for label in sorted(eng.examples):
         q = eng.example(label)
         t = default_frame(q)
-        anchors[label] = episode_anchors(q.episode, AnchorConfig(), frames=[t])[0]
+        anchors[label] = episode_anchors(q.episode, acfg, frames=[t])[0]
         frames[label] = int(t)
         texts[label] = anchors[label].meta.get("text", "")
     rcfg = RetrievalConfig.paper() if args.paper else RetrievalConfig()
     if args.k1:
-        rcfg.k1 = args.k1
-    setting = ("paper Stage II" if args.paper else "ours") + (
-        f", K_I = {args.k1_fraction:.2%} of each pool" if args.k1_fraction else "")
+        rcfg = replace(rcfg, k1=args.k1, k1_fraction=0.0)
+    elif args.k1_fraction:
+        rcfg = replace(rcfg, k1=1, k1_fraction=args.k1_fraction)
+    setting = ("paper" if args.paper else "ours") + (
+        f", K_I = {rcfg.k1_fraction:.2%} of each pool" + (f", at least {rcfg.k1:,}" if rcfg.k1 > 1 else "")
+        if rcfg.k1_fraction else f", K_I = {rcfg.k1:,}")
     rep = {"examples": sorted(anchors), "frames": frames, "anchor_text": texts,
-           "config": {"setting": setting, "k1": rcfg.k1, "k1_fraction": args.k1_fraction, "k2": rcfg.k2,
+           "config": {"setting": setting, "k1": rcfg.k1, "k1_fraction": rcfg.k1_fraction, "k2": rcfg.k2,
                       "components": list(rcfg.components), "hand_weighting": rcfg.hand_weighting},
            "pools": {}, "results": {}, "cross": {}}
     cfgs = {}
@@ -188,9 +194,10 @@ def main(argv=None) -> int:
     for name, d in pools.items():
         t0 = time.time()
         pool = opened[name] = Pool(d)
-        cfg = cfgs[name] = replace(rcfg, k1=max(1, round(args.k1_fraction * len(pool)))) if args.k1_fraction else rcfg
+        cfg = cfgs[name] = rcfg
         rep["pools"][name] = {"dir": str(d), "episodes": len(pool.episodes), "samples": int(len(pool)),
-                              "texts": int(pool.text_emb.shape[0]), "k1": int(cfg.k1), "open_s": round(time.time() - t0, 2)}
+                              "texts": int(pool.text_emb.shape[0]), "k1": min(stage1_size(cfg, len(pool)), len(pool)),
+                              "open_s": round(time.time() - t0, 2)}
         t0 = time.time()
         rep["results"][name] = run_pool(pool, anchors, cfg, args.top)
         rep["pools"][name]["search_all_s"] = round(time.time() - t0, 1)

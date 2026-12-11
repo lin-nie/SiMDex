@@ -131,3 +131,21 @@ def test_pool_cache_and_scorer_own_clip_scores_one(tmp_path):
         others = np.nonzero(ep_of != ep_of[i])[0][:3]
         s = scorer.scores(a.meta, np.r_[i, others])
         assert abs(s[0] - 1.0) < 1e-5 and (s[1:] < s[0]).all()
+    # Stage III only checks (D13): mining with it keeps the same clips in the same order
+    from pathlib import Path
+
+    import pandas as pd
+
+    from simdex.anchors import AnchorConfig, episode_anchors
+    from simdex.mine import mine
+    from simdex.retrieval import RetrievalConfig
+
+    anchors = episode_anchors(files[1][0], AnchorConfig(stride=10), encode=fake_encode)
+    assert len(anchors) >= 3 and all(Path(a.meta["video"]).exists() for a in anchors)
+    cfg = RetrievalConfig(k1=200, k2=20)
+    checked, checked_union, _ = mine(pool, anchors, cfg, flow=scorer)
+    plain, plain_union, _ = mine(pool, anchors, cfg)
+    assert checked["s_flow"].notna().all()
+    for x, y in ((checked, plain), (checked_union, plain_union)):
+        cols = [c for c in y.columns if c not in ("s_flow", "r_flow")]
+        pd.testing.assert_frame_equal(x[cols].reset_index(drop=True), y[cols].reset_index(drop=True))

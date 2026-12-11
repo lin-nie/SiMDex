@@ -121,6 +121,36 @@ def test_mirror_draw_is_deterministic_and_balanced():
     assert a != [P.mirror_draw(f"task/{i}", 1) for i in range(2000)]
 
 
+def test_two_descriptions_d14(tmp_path):
+    """D14: which_llm_description picks one of two descriptions; without it both are kept, and Stage I
+    takes the better language similarity of the two."""
+    from simdex.sources.egodex import descriptions
+
+    a = {"llm_description": "Put the lid on the box.", "llm_description2": "Take the lid off the box."}
+    assert descriptions(a) == ("Put the lid on the box.", ["Take the lid off the box."])
+    assert descriptions({**a, "which_llm_description": "2"}) == ("Take the lid off the box.", [])
+    assert descriptions({**a, "which_llm_description": 1}) == ("Put the lid on the box.", [])
+    assert descriptions({"llm_description": "Pour.", "llm_description2": "None"}) == ("Pour.", [])
+    assert descriptions({"task": "pour"}) == ("pour", [])
+    files = []
+    for eid, task, alt in (("synth/lid", "put the lid on the box", ["take the lid off the box"]),
+                           ("synth/pour", "pour the water into the box", [])):
+        ep = synth_episode(len(files) + 60, T=60, task=task, episode_id=eid)
+        meta = json.loads(ep["meta_json"])
+        meta["task_alternatives"] = alt
+        ep["meta_json"] = json.dumps(meta)
+        files.append(tmp_path / f"{eid.split('/')[1]}.simdex.npz")
+        np.savez_compressed(files[-1], **ep)
+    P.build_pool(files, tmp_path / "pool", P.PoolConfig(mirror=False), workers=0, encode=fake_encode)
+    pool = P.Pool(tmp_path / "pool")
+    ep_of = np.asarray(pool.sample_episode)
+    lid = [e["episode_id"] for e in pool.episodes].index("synth/lid")
+    for text in ("take the lid off the box", "put the lid on the box"):
+        sims, ranks = pool.lang_ranks(pool.text_emb @ fake_encode([text])[0])
+        assert np.allclose(sims[ep_of == lid], 1.0, atol=1e-6) and (ranks[ep_of == lid] == 1).all()
+        assert (sims[ep_of != lid] < 0.9).all()
+
+
 def test_frame_texts():
     T = 10
     ep = {"wrist_pos": np.zeros((T, 2, 3)), "meta": {"task": "A", "task_alternatives": ["B"]}}

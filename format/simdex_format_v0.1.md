@@ -93,13 +93,14 @@ With the package installed (`pip install pysimdex`), `simdex convert SOURCE` run
 - EgoDex: `simdex convert egodex --split test`.
 - SharpaDex v1.0: `simdex convert sharpadex`.
 - Any LeRobot dataset (layout v2.x or v3.0) of a robot with a URDF:
-  `simdex convert lerobot --dataset DIR --spec SPEC.json --out DIR`.
-  A small JSON spec maps data columns to URDF joints (with an optional scale
-  and offset, e.g. for hands recorded as 0–1 closure), names the wrist and
-  fingertip links, or a column holding the wrist pose, and gives the fixed
-  rotation of each wrist or `"auto"`. The specs for SharpaDex and Humanoid
-  Everyday (Unitree H1-2 with Inspire hands) in `configs/lerobot/` are worked
-  examples; the module's docstring describes every field.
+  `simdex convert lerobot --dataset DIR --spec SPEC.json --out DIR`. A small
+  JSON spec maps data columns to URDF joints (with an optional scale and offset,
+  e.g. for hands recorded as 0–1 closure), names the wrist and fingertip links,
+  or a column holding the wrist pose, and gives the fixed rotation of each wrist
+  or `"auto"`. The specs for SharpaDex, Humanoid Everyday (Unitree H1-2 with
+  Inspire hands) and Unitree's G1 datasets (Inspire or BrainCo hands) in
+  `configs/lerobot/` are worked examples; the module's docstring describes every
+  field.
 - Anything else: give `prompts/convert_to_simdex.md` to your AI coding
   assistant together with your data, your robot description and
   `tools/simdex_check.py`.

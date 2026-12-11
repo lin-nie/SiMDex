@@ -230,7 +230,7 @@ def convert_season(season_dir: Path, out_dir: Path, hands: WaveHands | None = No
                 "source": "SharpaDex v1.0",
                 "embodiment": "Sharpa Wave hands on two 7-DoF arms",
                 "segments": segments_from_labels(labels, subtasks, task_text_ids),
-                "video": str(season.video(int(ep_index))),
+                "video": str(season.video(int(ep_index)).resolve()),   # a relative path would be read from the file's folder
                 "license": LICENSE,
                 "sharpadex": {"task_dir": season.task_dir, "season": season.name, "episode_index": int(ep_index),
                               "task_text": task_full, "export": season.export, "dataset": DATASET},

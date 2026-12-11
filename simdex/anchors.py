@@ -2,8 +2,9 @@
 
 An anchor is one frame t of an episode with its next 30 steps. It goes through the same
 steps as the human pool (resampling, wrist-speed filter, smoothing, wrist-local retargeting)
-but is never mirrored. A hand counts for an anchor when it is valid on all 31 frames; an
-anchor needs at least one such hand, and only those hands are scored (D12).
+but is never mirrored (D19); AnchorConfig.paper() leaves out the speed filter and the smoothing,
+which the paper applies to the human pool only. A hand counts for an anchor when it is valid on all
+31 frames; an anchor needs at least one such hand, and only those hands are scored (D12).
 """
 from __future__ import annotations
 
@@ -20,9 +21,20 @@ from .retrieval import Anchor
 @dataclass
 class AnchorConfig:
     stride: int = 1                  # D8: every stride-th frame of an episode is an anchor (default: all)
-    max_wrist_speed: float = PoolConfig.max_wrist_speed
-    smooth_window: int = PoolConfig.smooth_window
+    max_wrist_speed: float | None = PoolConfig.max_wrist_speed   # D19, as for human clips (None: no filter)
+    smooth_window: int = PoolConfig.smooth_window                # D19, as for human clips (0: no smoothing)
     smooth_order: int = PoolConfig.smooth_order
+
+    @classmethod
+    def paper(cls, **kw) -> "AnchorConfig":
+        """The paper's robot clips: no wrist-speed filter and no smoothing, steps the paper lists for the
+        human pool only (D19)."""
+        return cls(**{"max_wrist_speed": None, "smooth_window": 0, **kw})
+
+    def pool_config(self) -> PoolConfig:
+        """The settings of simdex.pool.process_episode for a robot clip: never mirrored, one hand is enough."""
+        return PoolConfig(max_wrist_speed=self.max_wrist_speed, smooth_window=self.smooth_window,
+                          smooth_order=self.smooth_order, mirror=False, require_both_hands=False)
 
 
 def window_hands(valid: np.ndarray, horizon: int = D.H) -> np.ndarray:
@@ -40,9 +52,7 @@ def window_hands(valid: np.ndarray, horizon: int = D.H) -> np.ndarray:
 def episode_anchors(path, cfg: AnchorConfig = AnchorConfig(), frames=None, encode=None) -> list[Anchor]:
     """Anchors of one episode (a file or an episode loaded with `load_simdex`): the given frames,
     or every cfg.stride-th frame with a valid hand."""
-    pcfg = PoolConfig(max_wrist_speed=cfg.max_wrist_speed, smooth_window=cfg.smooth_window,
-                      smooth_order=cfg.smooth_order, mirror=False, require_both_hands=False)
-    r = process_episode(path, pcfg, human=False)
+    r = process_episode(path, cfg.pool_config(), human=False)
     wh = window_hands(r["valid"])
     ok = np.nonzero(wh.any(1))[0]
     if frames is not None:

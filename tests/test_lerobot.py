@@ -32,7 +32,7 @@ def _xyz(v):
     return " ".join(f"{x:.6f}" for x in v)
 
 
-def synthetic_urdf(path: Path) -> Path:
+def synthetic_urdf(path: Path, mcp_upper: float = 1.6) -> Path:
     """base -(arm_yaw about z)-> arm -(fixed, 0.3 m)-> hand; five fingers with a mimic distal joint."""
     ax = C @ CURL_AXIS
     parts = ['<robot name="synth">', '<link name="base"/>', '<link name="arm"/>', '<link name="hand"/>',
@@ -45,7 +45,7 @@ def synthetic_urdf(path: Path) -> Path:
         parts += [f'<link name="{f}_prox"/>', f'<link name="{f}_dist"/>', f'<link name="{f}_tip"/>',
                   f'<joint name="{f}_mcp" type="revolute"><parent link="hand"/><child link="{f}_prox"/>'
                   f'<origin xyz="{_xyz(C @ [0.09, y, 0])}" rpy="0 0 0"/><axis xyz="{_xyz(ax)}"/>'
-                  f'<limit lower="0" upper="1.6"/></joint>',
+                  f'<limit lower="0" upper="{mcp_upper}"/></joint>',
                   f'<joint name="{f}_pip" type="revolute"><parent link="{f}_prox"/><child link="{f}_dist"/>'
                   f'<origin xyz="{_xyz(C @ [half, 0, 0])}" rpy="0 0 0"/><axis xyz="{_xyz(ax)}"/>'
                   f'<limit lower="0" upper="1.6"/><mimic joint="{f}_mcp" multiplier="{MIMIC}" offset="0"/></joint>',
@@ -168,6 +168,17 @@ def test_estimate_wrist_axes_recovers_the_frame_and_checks_the_side(tmp_path):
     assert not wrong["palm_ok"]
 
 
+def test_the_palm_check_looks_at_the_start_of_the_curl(tmp_path):
+    """Fingers that can bend far wrap past their knuckle at the limit; the check bends them a quarter of the way."""
+    u = URDF.load(synthetic_urdf(tmp_path / "s.urdf", mcp_upper=3.0))
+    assert expected_tip("index", 3.0)[2] < 0 < expected_tip("index", 0.75)[2]   # at the limit the tip is past the knuckle
+    tips = [f"{f}_tip" for f in FINGERS]
+    Ce, rep = estimate_wrist_axes(u, "hand", tips, "right")
+    np.testing.assert_allclose(Ce, C, atol=1e-9)
+    assert rep["palm_ok"] and all(c > 0 for c in rep["curl_dz"])
+    assert not estimate_wrist_axes(u, "hand", tips, "left")[1]["palm_ok"]
+
+
 def test_readable_and_episode_text():
     assert L.readable("Basic/put_bag_of_coffee_bean_into_container") == "put bag of coffee bean into container"
     assert L.readable("  pick up  the cup ") == "pick up the cup"
@@ -265,8 +276,64 @@ def test_humanoid_everyday_h1_files_pass(tmp_path):
     assert moving[1] > 3 * moving[0]          # "use the right hand ...": the right fingers move most
 
 
+G1_WBT = {"unitree_g1_wbt_inspire": ("G1_WBT_Inspire_Plastic_Box_Parts", 0.1654 - 0.0415),
+          "unitree_g1_wbt_brainco": ("G1_WBT_Brainco_Plastic_Box_Parts", 0.1098 - 0.0591)}
+
+
+@pytest.mark.parametrize("name", sorted(G1_WBT))
+def test_unitree_g1_wbt_wrists_follow_the_datasets_own_end_effector_poses(tmp_path, name):
+    """The wrist the converter computes (pelvis -> waist -> arm -> hand base) and the dataset's own
+    end-effector pose in the pelvis frame (left/right_ee_pose_gripper_base: x, y, z, roll, pitch, yaw)
+    differ by a fixed offset along the forearm; checks the arm order, the waist order and the hands."""
+    import pandas as pd
+    from scipy.spatial.transform import Rotation
+
+    from simdex import paths
+
+    folder, along = G1_WBT[name]
+    root = paths.maybe("SIMDEX_WORK")
+    ds = root / "data" / "lerobot" / f"unitreerobotics--{folder}" if root else None
+    data = ds / "data" / "chunk-000" / "file-000.parquet" if ds else None
+    if data is None or not data.exists():
+        pytest.skip(f"{folder} not available")
+    try:
+        rep = L.convert(ds, L.Spec.load(name), tmp_path, episodes=[0])
+    except Exception as exc:  # noqa: BLE001 - no network and no cached URDF
+        pytest.skip(f"G1 URDFs not available: {exc!r}")
+    f = tmp_path / name / "episode_000000.simdex.npz"
+    r = simdex_check.check_episode(f)
+    assert r["status"] == "PASS", r
+    assert rep["axes_check"]["left"]["palm_ok"] and rep["axes_check"]["right"]["palm_ok"]
+    assert rep["files"][0]["left_out_of_limits"] == 0 and rep["files"][0]["right_out_of_limits"] == 0
+    df = pd.read_parquet(data)
+    df = df[df["episode_index"] == 0].sort_values("frame_index")
+    with np.load(f) as z:
+        assert z["valid"].all()
+        for h, side in enumerate(("left", "right")):
+            ee = np.stack(df[f"observation.state.{side}_ee_pose_gripper_base"].to_numpy()).astype(float)
+            R_ee = Rotation.from_euler("xyz", ee[:, 3:]).as_matrix()
+            # the end effector sits `along` metres further along the forearm (x of the dataset's EE frame)
+            gap = np.linalg.norm(ee[:, :3] - z["wrist_pos"][:, h], axis=1)
+            assert np.abs(gap - along).max() < 0.008, (side, gap.min(), gap.max())
+            rel = Rotation.from_matrix(np.einsum("tji,tjk->tik", z["wrist_rot"][:, h].astype(float), R_ee))
+            spread = (rel.mean().inv() * rel).magnitude()
+            assert np.degrees(spread).max() < 0.1, side                  # a fixed rotation in every frame
+
+
+def test_bundled_specs_pin_their_robot_models():
+    for name in L.bundled_specs():
+        spec = L.Spec.load(name)
+        for key, entry in spec.get("urdf", {}).items():
+            if isinstance(entry, dict):                                  # downloaded: a commit, not a branch
+                assert re.search(r"/[0-9a-f]{40}/", entry["url"]), (name, key)
+                assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]), (name, key)
+        for side, h in spec["hands"].items():
+            assert len(h["fingers"]["tips"]) == 5 and h["fingers"]["urdf"] in spec["urdf"], (name, side)
+            assert "column" in h["wrist"] or h["wrist"]["urdf"] in spec["urdf"], (name, side)
+
+
 def test_bundled_specs_load_by_name():
-    assert {"sharpadex_wave", "humanoid_everyday_h1"} <= set(L.bundled_specs())
+    assert {"sharpadex_wave", "humanoid_everyday_h1", "unitree_g1_wbt_inspire", "unitree_g1_wbt_brainco"} <= set(L.bundled_specs())
     assert L.Spec.load("humanoid_everyday_h1")["name"] == "humanoid_everyday_h1"
     with pytest.raises(FileNotFoundError, match="sharpadex_wave"):
         L.Spec.load("no_such_spec")

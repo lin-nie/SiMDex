@@ -3,4 +3,4 @@
 On PyPI the package is called pysimdex (pip install pysimdex); it installs this module, simdex,
 and the simdex command.
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"

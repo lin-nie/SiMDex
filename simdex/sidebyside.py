@@ -24,7 +24,7 @@ import numpy as np
 from . import descriptor as D
 from .anchors import AnchorConfig, episode_anchors, window_hands
 from .figures import _load, egodex_track_image, sharpadex_track_image
-from .pool import PoolConfig, process_episode
+from .pool import process_episode
 from .retrieval import RetrievalConfig
 from .viz import read_frames
 
@@ -132,7 +132,7 @@ def pick_anchors(display_json: Path, seed: int) -> list[dict]:
     out = []
     for task in sorted(by_task):
         f = by_task[task][int(rng.integers(len(by_task[task])))]
-        r = process_episode(f, PoolConfig(mirror=False, require_both_hands=False), human=False)
+        r = process_episode(f, AnchorConfig().pool_config(), human=False)
         ok = np.nonzero(window_hands(r["valid"]).any(1))[0]
         out.append({"task": task, "path": f, "t": int(rng.choice(ok))})
     return out

@@ -20,7 +20,9 @@ folder of this repository).
 
 From nothing to the human clips found for a robot clip of
 [Humanoid Everyday](https://huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday), on a CPU: about 7
-minutes of downloading and computing with 8 cores and a fast connection.
+minutes of downloading and computing with 8 cores and a fast connection. The same steps run in Colab
+on its free CPU runtime (`notebooks/try_simdex.ipynb`):
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/lin-nie/SiMDex/blob/main/notebooks/try_simdex.ipynb)
 
 ```bash
 pip install pysimdex --extra-index-url https://download.pytorch.org/whl/cpu    # 3 min, 2.2 GB
@@ -82,8 +84,9 @@ simdex quickstart
 
 Format check: PASS
 
-unscrew_bottle_cap/season_POC22048_2026_06_29_13_44_42_train/000000, frame 741: Rotate the cap counter-clockwise to unscrew it from the bottle.
-CPU time: Stage I 0.01 s, Stage II 0.19 s, Stage III 0.34 s. Ranks are among the 10,000 Stage I candidates (1 = most similar).
+unscrew_bottle_cap/season_POC22048_2026_06_29_13_44_42_train/000000, frame 741 of 1155 (24.7 s; a moment where the hands clearly move): Rotate the cap counter-clockwise to unscrew it from the bottle.
+Other moments where the hands clearly move: frames 216 (7.2 s), 568 (18.9 s), 895 (29.8 s), 968 (32.3 s); search one with --frame T.
+CPU time: Stage I 0.01 s, Stage II 0.04 s, Stage III 0.29 s. Ranks are among the 10,000 Stage I candidates (1 = most similar).
 
 #  human clip                   frame  mirrored  task                                              fingertips  wrist path  speed  turn speed  how far  language  flow (Stage III)
 -  ---------------------------  -----  --------  ------------------------------------------------  ----------  ----------  -----  ----------  -------  --------  ----------------
@@ -98,7 +101,8 @@ CPU time: Stage I 0.01 s, Stage II 0.19 s, Stage III 0.34 s. Ranks are among the
 
 The numbers are ranks among the 10,000 Stage I candidates (1 = most similar) for each part of the
 motion. The rows are in Stage II order, by the sum of these ranks; "flow" is the Stage III similarity
-of the videos and its rank within the top 100, a check that does not reorder them. The command
+of the videos and its rank within the top 100, a check that does not reorder them. With `--paper`,
+"how far" and "language" show "-": they are not part of the paper's Stage II. The command
 also writes `~/simdex_demo/result.mp4`: the robot clip at the top left, the human clips next to it.
 With `--no-video`, only the EgoDex pose files are downloaded (0.16 GB): no Stage III, and the human
 clips are drawn instead of shown. This output comes from EgoDex as Apple serves it now; with an
@@ -120,7 +124,8 @@ hand (x toward the middle-finger knuckle, z out of the palm). A clip is describe
 in the wrist frame and by the wrist and fingertip paths over the next 30 frames.
 
 - **Stage I, recall.** Distance between the normalized wrist-local fingertip poses, and similarity of
-  the instructions (all-MiniLM-L6-v2), fused by reciprocal-rank fusion; 10,000 candidates.
+  the instructions (all-MiniLM-L6-v2), fused by reciprocal-rank fusion; 10,000 candidates, or 1.57%
+  of a pool larger than the EgoDex test split.
 - **Stage II, ranking.** Wrist path, fingertip paths, translation and rotation speed profiles, amount
   of motion, and language, each ranked among the candidates; the ranks are summed, the best clip of
   each human episode is kept, and the top 100 are returned.
@@ -129,9 +134,12 @@ in the wrist frame and by the wrist and fingertip paths over the next 30 frames.
   does not change the retrieved set.
 
 The human pool is preprocessed as in the paper (body-centred frame, tracking-quality and speed
-filters, smoothing, wrist-local fingertips, random left-right mirroring of whole episodes). `--paper`
-on `simdex search`, `demo`, `app`, `mine` and `selfcheck` switches Stage II back to the paper's four
-components with equal hand weights, and `simdex pool --paper` mirrors episodes as the paper does.
+filters, smoothing, wrist-local fingertips, random left-right mirroring of whole episodes). Robot
+clips get the same speed filter and smoothing but are never mirrored; the paper applies these two
+steps to the human pool only. `--paper` on `simdex search`, `demo`, `app`, `mine` and `selfcheck`
+switches Stage II back to the paper's four components with equal hand weights, keeps 10,000 Stage I
+candidates in any pool and leaves robot clips unfiltered and unsmoothed, and `simdex pool --paper`
+mirrors episodes as the paper does.
 Every choice the paper leaves open and every difference is in [DEVIATIONS.md](https://github.com/lin-nie/SiMDex/blob/main/DEVIATIONS.md).
 
 ## Your own robot data
@@ -151,13 +159,16 @@ Every choice the paper leaves open and every difference is in [DEVIATIONS.md](ht
      downloads only the dataset's small `meta/` folder. From the Hub the episodes must be named
      (`--all` converts every one, which downloads all of them: hundreds of GB for Humanoid Everyday).
 
-     `--spec` is the name of a bundled spec ([configs/lerobot/](https://github.com/lin-nie/SiMDex/tree/main/configs/lerobot/): `sharpadex_wave` for
-     SharpaDex v1.0, `humanoid_everyday_h1` for the H1 episodes of Humanoid Everyday, a Unitree H1-2 with Inspire hands) or a JSON
-     file of your own. A spec maps the dataset's columns to the URDF's joints and names the wrist and
-     fingertip links; its fields are described at the top of
-     [simdex/sources/lerobot.py](https://github.com/lin-nie/SiMDex/blob/main/simdex/sources/lerobot.py). `--suggest-axes` estimates the wrist
-     frame from the URDF. For a dataset inside a folder of a Hub repository, add the folder:
-     `--dataset OWNER/NAME/FOLDER`.
+     `--spec` is the name of a bundled spec
+     ([configs/lerobot/](https://github.com/lin-nie/SiMDex/tree/main/configs/lerobot/): `sharpadex_wave`
+     for SharpaDex v1.0, `humanoid_everyday_h1` for the H1 episodes of Humanoid Everyday, a Unitree H1-2
+     with Inspire hands, `unitree_g1_wbt_inspire` and `unitree_g1_wbt_brainco` for Unitree's
+     `G1_WBT_Inspire_*` and `G1_WBT_Brainco_*` datasets, a Unitree G1 with Inspire or BrainCo hands) or a
+     JSON file of your own. A spec maps the dataset's columns to the URDF's joints and names the wrist
+     and fingertip links; its fields are described at the top of
+     [simdex/sources/lerobot.py](https://github.com/lin-nie/SiMDex/blob/main/simdex/sources/lerobot.py).
+     `--suggest-axes` estimates the wrist frame from the URDF. For a dataset inside a folder of a Hub
+     repository, add the folder: `--dataset OWNER/NAME/FOLDER`.
    - Anything else: give your AI coding assistant [prompts/convert_to_simdex.md](https://github.com/lin-nie/SiMDex/blob/main/prompts/convert_to_simdex.md),
      [tools/simdex_check.py](https://github.com/lin-nie/SiMDex/blob/main/tools/simdex_check.py) and your data. The prompt asks it to write a
      converter, check its output, and draw the fingertips on your video.
@@ -196,7 +207,28 @@ simdex app --pool $SIMDEX_WORK/pools/egodex_test --examples ~/simdex_demo/sharpa
 For all of EgoDex (338,234 episodes; the pose files alone are about 440 GB unpacked), convert every
 part (`--split test`, `part1` ... `part5`, `extra`) and give `simdex pool` one `--src` per part.
 EgoDex numbers its episodes again in every part, so outside the test split the episode IDs carry
-the part: `part2/<task>/<n>`.
+the part: `part2/<task>/<n>`. In a pool this large, Stage I keeps 1.57% of the clips as candidates
+(1.1 million) instead of 10,000, so that the many clips that share one instruction do not crowd out
+the ones that move more alike ([DEVIATIONS.md](https://github.com/lin-nie/SiMDex/blob/main/DEVIATIONS.md), D18).
+On a 36-core server a search then takes about 4 s once the pool (41 GB) is open and in memory.
+
+What the two pools take, as measured on a 36-core server with a fast connection and 16 workers
+(your times will differ):
+
+| | Test split | All of EgoDex |
+|---|---|---|
+| Download from Apple | 17 GB (pose files alone: 4 GB) | 1.9 TB (pose files alone: 440 GB) |
+| Disk: converted files + pool | 0.2 GB + 0.4 GB | 23 GB + 41 GB |
+| Build: `simdex convert` + `simdex pool` | 10 s + 1.3 min | 17 min + 80 min |
+| Memory to build the pool | 4 GB | 78 GB |
+| One search (Stage I and II, pool in memory) | 0.2 s | 4–5 s |
+| Memory to search | 2 GB | 21 GB |
+| `simdex search` from start to finish | 10 s | 20 s |
+
+The pose files alone are enough to build a pool. The videos are needed for Stage III, and to show
+the human clips as filmed (without them, `simdex search` draws the hands). Stage III's cache for the
+test split (`simdex flow cache`) takes another 11 minutes and 0.1 GB; for all of EgoDex we have not
+built it. `simdex search` also loads the sentence encoder (about 6 s) and writes the video.
 
 To search every frame of SharpaDex episodes (from a clone of this repository):
 
@@ -245,9 +277,11 @@ their own licences, listed below.
 - **Humanoid Everyday**
   ([USC-PSI-Lab/humanoid-everyday](https://huggingface.co/datasets/USC-PSI-Lab/humanoid-everyday), used
   by an example spec): Apache-2.0.
+- **Unitree G1 datasets** by Unitree Robotics ([unitreerobotics](https://huggingface.co/unitreerobotics):
+  `G1_WBT_Inspire_*` and `G1_WBT_Brainco_*`, used by two example specs): Apache-2.0.
 - Robot models are downloaded at run time from their repositories at fixed commits and checked by
-  SHA-256: the Sharpa Wave hands (sharpa-urdf-usd-xml, Apache-2.0), the Unitree H1-2 (unitree_ros,
-  BSD-3-Clause) and the Inspire hands (xr_teleoperate, Apache-2.0).
+  SHA-256: the Sharpa Wave hands (sharpa-urdf-usd-xml, Apache-2.0), the Unitree H1-2, the G1 and its
+  BrainCo hands (unitree_ros, BSD-3-Clause) and the Inspire hands (xr_teleoperate, Apache-2.0).
 
 ## Citation
 

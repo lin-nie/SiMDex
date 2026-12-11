@@ -102,7 +102,9 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings: Stage II's four components with equal hand weights, "
+                         "10,000 Stage I candidates")
     ap.add_argument("--flow", action="store_true", help="also check Stage III (needs the pool's flow cache)")
     args = ap.parse_args(argv)
     cfg = RetrievalConfig.paper() if args.paper else RetrievalConfig()

@@ -163,9 +163,11 @@ def estimate_wrist_axes(urdf: URDF, wrist_link: str, tip_links: list[str], side:
     palm before the little finger's knuckle); z = x * y (out of the palm). `tip_links` are the
     fingertip links in the order thumb, index, middle, ring, little.
 
-    The report checks the palm side: bending every joint of a finger toward its larger limit must
-    move the fingertip to +z (fingers curl toward the palm). If it does not, the model looks like the
-    other side's hand, or the zero pose is not an open hand; then give the axes explicitly.
+    The report checks the palm side: bending every joint of a finger a quarter of the way toward its
+    larger limit must move the fingertip to +z (fingers start to curl toward the palm; at the full
+    limit, a finger that bends far, as the BrainCo hand's, can wrap past its knuckle). If it does
+    not, the model looks like the other side's hand, or the zero pose is not an open hand; then give
+    the axes explicitly.
     """
     if side not in ("left", "right"):
         raise ValueError(side)
@@ -187,7 +189,7 @@ def estimate_wrist_axes(urdf: URDF, wrist_link: str, tip_links: list[str], side:
         if not moving:
             continue
         bend = [(j.upper if abs(j.upper) >= abs(j.lower) else j.lower) for j in moving]
-        bend = [b if np.isfinite(b) else 0.0 for b in bend]
+        bend = [0.25 * b if np.isfinite(b) else 0.0 for b in bend]       # the start of the curl
         moved = urdf.relative(np.array([bend]), [j.name for j in moving], wrist_link, [tip_links[f]])[0, 0, :3, 3]
         curl.append(float((C.T @ (moved - tips[f]))[2]))
     report = {"middle_knuckle": knuckle, "open_tips_canonical": (C.T @ tips.T).T.round(4).tolist(),

@@ -348,7 +348,8 @@ CREDITS = (
     "by Apple ([data](https://github.com/apple-aiml-research/ml-egodex)), available under "
     "[CC BY-NC-ND](https://github.com/apple-aiml-research/ml-egodex#license) terms; shown as recorded, at a lower "
     "resolution. Robot clips: [SharpaDex v1.0](https://huggingface.co/datasets/Sharpa-Robotics/SharpaDex-v1.0) by Sharpa "
-    "Robotics, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Non-commercial use only. "
+    "Robotics, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/); cut into short clips and shown at a "
+    "lower resolution. Non-commercial use only. "
     "Uploaded files are processed in memory and not kept.")
 
 CARD = """---

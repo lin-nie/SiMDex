@@ -360,18 +360,20 @@ class Engine:
     (an example label, or text that one label contains). first: examples listed right after the
     featured one (the rest follow in order). start_frames: {label: frame} for examples that open at
     a given frame instead of default_frame. Both are read from the precomputed folder's index.json
-    when not given."""
+    when not given. rcfg: the search settings; acfg: how robot clips are prepared, for the search and
+    for the page (AnchorConfig.paper() for the paper's, D19)."""
 
     def __init__(self, pool_dir: str | Path, examples: str | Path | None = None, flow: bool = True,
                  rcfg: RetrievalConfig | None = None, encode=None, out_dir: str | Path | None = None,
                  featured: str | None = None, human_view: str = "tracks", flip_mirrored: bool = True,
                  video_for=None, precomputed: str | Path | None = None, first: list[str] | None = None,
-                 start_frames: dict[str, int] | None = None):
+                 start_frames: dict[str, int] | None = None, acfg: AnchorConfig | None = None):
         if human_view not in ("tracks", "video", "drawn"):
             raise ValueError(f"human_view must be tracks, video or drawn, not {human_view!r}")
         self.pool = Pool(pool_dir)
         self.pool_cfg = PoolConfig(**self.pool.meta["config"])
         self.rcfg = rcfg or RetrievalConfig()
+        self.acfg = acfg or AnchorConfig()
         self.flow = None
         if flow and (Path(pool_dir) / "flow_stats.npy").exists():
             from .flow import FlowScorer
@@ -412,8 +414,15 @@ class Engine:
         page = {}
         if precomputed and (Path(precomputed) / "index.json").exists():
             self.precomputed_dir = Path(precomputed)
-            self.precomputed = load_precomputed(self.precomputed_dir)
             page = json.loads((self.precomputed_dir / "index.json").read_text())
+            # Results made with other search settings (say, without --paper) are searched again instead.
+            # Folders written before the settings were recorded were made with the defaults.
+            defaults = search_settings(RetrievalConfig(), AnchorConfig())
+            if page.get("search_settings", defaults) == search_settings(self.rcfg, self.acfg):
+                self.precomputed = load_precomputed(self.precomputed_dir)
+            else:
+                print(f"{self.precomputed_dir}: made with other search settings; the examples are searched "
+                      "when picked", file=sys.stderr)
         first = page.get("first", []) if first is None else first
         self.first = [lab for lab in first if lab in self.examples]
         start_frames = page.get("start_frames", {}) if start_frames is None else start_frames
@@ -436,7 +445,7 @@ class Engine:
     # ---------------------------------------------------------------- inputs
 
     def _query(self, ep: dict, label: str, check=None, video=None) -> Query:
-        r = process_episode(ep, PoolConfig(mirror=False, require_both_hands=False), human=False)
+        r = process_episode(ep, self.acfg.pool_config(), human=False)      # as the search sees the clip
         frames = np.nonzero(window_hands(r["valid"]).any(1))[0]
         return Query(ep, label, frames, check, video, r)
 
@@ -562,7 +571,7 @@ class Engine:
         from .sidebyside import _write_video
 
         t0 = time.time()
-        a = episode_anchors(q.episode, AnchorConfig(), frames=[int(t)], encode=self.encode)
+        a = episode_anchors(q.episode, self.acfg, frames=[int(t)], encode=self.encode)
         if not a:
             raise ValueError(f"frame {t} has no hand valid for the next 30 frames")
         a = a[0]
@@ -604,7 +613,8 @@ class Engine:
             flow_s = (f"{b['s_flow']:.2f} (#{int(b['r_flow'])})" if b.get("s_flow") == b.get("s_flow")
                       and b.get("s_flow") is not None else "-")
             rows.append([int(b["rank"]), b["human_episode"], int(b["human_t"]), "yes" if b["mirrored"] else "no",
-                         e["task"]] + [ranks[c] for c in ("ft", "wr", "tr", "rot", "amt", "lang")] + [flow_s])
+                         e["task"]] + [ranks[c] if c in self.rcfg.components else "-"   # "-": not in the sum
+                                      for c in ("ft", "wr", "tr", "rot", "amt", "lang")] + [flow_s])
             best_two = sorted((v, c) for c, v in ranks.items() if c in self.rcfg.components)[:2]
             lines.append(f"**#{int(b['rank'])}** {b['human_episode']}, frame {int(b['human_t'])}: closest in "
                          + " and ".join(f"{COMPONENT_LABELS[c]} (rank {v:,} of {n:,})" for v, c in best_two)
@@ -740,7 +750,8 @@ class Engine:
         if shown:
             write_header([pairs[lab] for lab in shown], folder / "header.webp")
         page = {"featured": self.featured, "first": self.first, "start_frames": self.start_frames,
-                "header": [[lab, *pairs[lab][2]] for lab in shown], "examples": index}
+                "header": [[lab, *pairs[lab][2]] for lab in shown], "examples": index,
+                "search_settings": search_settings(self.rcfg, self.acfg)}
         (folder / "index.json").write_text(json.dumps(page, indent=1))
         return index
 
@@ -837,7 +848,7 @@ def caption_band(text: str, size: tuple[int, int], bg=(28, 28, 28, 235), fg=(245
     return np.asarray(img)
 
 
-def shown_frames(n: int, fps: float = 10, speed: float = 0.5, source_fps: float = FPS) -> list[int]:
+def shown_frames(n: int, fps: float = 15, speed: float = 0.5, source_fps: float = FPS) -> list[int]:
     """The frames an animation shows of an n-frame clip played at `speed` times real time with `fps`
     frames a second on screen: all of them when fps = source_fps * speed, evenly fewer when lower."""
     step = source_fps * speed / fps
@@ -845,12 +856,12 @@ def shown_frames(n: int, fps: float = 10, speed: float = 0.5, source_fps: float 
 
 
 def write_header(pairs: list[tuple[list[np.ndarray], list[np.ndarray], tuple[str, str]]], out: Path,
-                 tile=(320, 180), gap: int = 48, band: int = 40, fps: float = 10, speed: float = 0.5,
+                 tile=(320, 180), gap: int = 48, band: int = 40, fps: float = 15, speed: float = 0.5,
                  pause_ms: int = 600, quality: int = 60):
     """The page's small animation (animated WebP, looping): one pair after the other, each a robot clip,
     an arrow and the human clip found for it, side by side on a transparent background, with each clip's
-    caption in a dark band under it. The clips play at half speed, 10 frames a second on screen (two of
-    every three frames, which keeps the file small), and the last frame of a pair is held for pause_ms.
+    caption in a dark band under it. The clips play at half speed, 15 frames a second on screen (every
+    frame; fps=10 shows two of every three, a smaller file), and the last frame of a pair is held for pause_ms.
     Nothing is drawn on the clips themselves. pairs: [(robot frames, human frames, (robot caption, human
     caption)), ...]"""
     from PIL import Image
@@ -877,6 +888,14 @@ def write_header(pairs: list[tuple[list[np.ndarray], list[np.ndarray], tuple[str
         durations[-1] += pause_ms
     frames[0].save(out, save_all=True, append_images=frames[1:], duration=durations, loop=0, quality=quality,
                    method=6, minimize_size=True)
+
+
+def search_settings(rcfg: RetrievalConfig, acfg: AnchorConfig | None = None) -> dict:
+    """The settings a result depends on, as JSON keeps them: all of RetrievalConfig but the thread count,
+    and how robot clips are prepared (all of AnchorConfig but the stride)."""
+    d = {k: v for k, v in vars(rcfg).items() if k != "threads"}
+    d["robot_clips"] = {k: v for k, v in vars(acfg or AnchorConfig()).items() if k != "stride"}
+    return json.loads(json.dumps(d))
 
 
 def load_precomputed(folder: Path) -> dict[str, dict]:
@@ -960,20 +979,10 @@ def check_markdown(rep: dict | None) -> str:
     return "\n".join(out)
 
 
-INTRO = """# SiMDex: find human hand motions like a robot's
-
-Choose a robot clip, or upload your own episode in SiMDex format, pick a frame, and search. The search
-compares the wrists and fingertips over the next second (30 frames) with every clip of the human pool
-({n:,} clips). Stage I recalls 10,000 candidates by hand pose and language, Stage II ranks them by wrist
-path, fingertip paths, speed, turning speed, amount of motion and language, and Stage III (optional)
-checks the motion in the videos with optical flow.
-
-An independent implementation based on Sec. 3 and App. A–B of the SiMDex paper
-([arXiv 2608.04196](https://arxiv.org/abs/2608.04196)); differences are listed in {deviations}.
-"""
-
 CREDITS = ("**Data.** Robot clips: [SharpaDex v1.0](https://huggingface.co/datasets/Sharpa-Robotics/SharpaDex-v1.0) "
-           "by Sharpa Robotics, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). "
+           "by Sharpa Robotics, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/); cut into short "
+           "clips and shown at a lower resolution, with the hand tracks drawn on when the camera calibration "
+           "is at hand. "
            "Human clips: [EgoDex](https://machinelearning.apple.com/research/egodex-learning-dexterous-manipulation) "
            "by Apple ([data](https://github.com/apple-aiml-research/ml-egodex)), available under "
            "[CC BY-NC-ND](https://github.com/apple-aiml-research/ml-egodex#license) terms. For non-commercial use.")
@@ -990,11 +999,6 @@ CITATION = """@misc{lin2026simdex,
 
 LINKS = {"Project page": "https://lin-nie.github.io/SiMDex/", "Paper": "https://arxiv.org/abs/2608.04196",
          "Code": "https://github.com/lin-nie/SiMDex"}
-
-
-def intro_markdown(n: int, repo_url: str | None = None) -> str:
-    dev = f"[DEVIATIONS.md]({repo_url.rstrip('/')}/blob/main/DEVIATIONS.md)" if repo_url else "DEVIATIONS.md"
-    return INTRO.format(n=n, deviations=dev)
 
 
 def hero_html(n: int, links: dict | None = None, repo_url: str | None = None) -> str:
@@ -1301,7 +1305,9 @@ def main(argv=None) -> int:
     ap.add_argument("--human-view", choices=("tracks", "video", "drawn"), default="tracks",
                     help="human clips: video with the hand tracks (default), video alone, or hands drawn from the pool")
     ap.add_argument("--no-flip", action="store_true", help="show clips matched as their mirror image as recorded")
-    ap.add_argument("--paper", action="store_true", help="the paper's Stage II (four components, equal hand weights)")
+    ap.add_argument("--paper", action="store_true",
+                    help="the paper's settings: Stage II's four components with equal hand weights, "
+                         "10,000 Stage I candidates, robot clips neither speed-filtered nor smoothed")
     ap.add_argument("--no-flow", action="store_true", help="never run Stage III")
     ap.add_argument("--precomputed", type=Path, default=None,
                     help="results of the examples written by Engine.precompute (shown at once)")
@@ -1323,7 +1329,8 @@ def serve(pool: Path, examples: Path | None = None, featured: str | None = None,
 
     t0 = time.time()
     rcfg = RetrievalConfig.paper() if paper else RetrievalConfig()
-    engine = Engine(pool, examples, flow=flow, rcfg=rcfg, featured=featured, human_view=human_view,
+    acfg = AnchorConfig.paper() if paper else AnchorConfig()
+    engine = Engine(pool, examples, flow=flow, rcfg=rcfg, acfg=acfg, featured=featured, human_view=human_view,
                     flip_mirrored=flip_mirrored, precomputed=precomputed)
     language.encode(["warm up"], device="cpu")
     if engine.featured and engine.featured not in engine.precomputed:

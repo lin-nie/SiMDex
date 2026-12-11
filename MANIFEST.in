@@ -1,4 +1,6 @@
 # The source distribution carries the tests and what they need (the wheel does not).
 include Makefile
 include tests/smoke.py
+include notebooks/*.ipynb
+include scripts/build_space.py
 recursive-include tests/data *.json

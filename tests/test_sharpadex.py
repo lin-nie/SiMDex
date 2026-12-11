@@ -112,3 +112,15 @@ def test_convert_season_end_to_end(tmp_path):
     np.testing.assert_allclose(z["fingertips"][7, 0], tips, atol=1e-5)
     assert z["valid"].all()
     assert simdex_check.check_episode(f)["status"] == "PASS"
+
+
+def test_the_video_path_is_absolute_when_the_folders_are_given_relative(tmp_path, monkeypatch):
+    """The format reads a relative video path from the file's folder, so the converter writes an absolute one."""
+    _fake_season(tmp_path / "src" / "toy_task" / "season_A")
+    monkeypatch.chdir(tmp_path)
+    assert SD.convert_season(Path("src/toy_task/season_A"), Path("out"), _hands())["written"] == 2
+    meta = json.loads(str(np.load(tmp_path / "out" / "toy_task" / "season_A" / "episode_000001.simdex.npz")["meta_json"]))
+    video = Path(meta["video"])
+    assert video.is_absolute()
+    assert video == (tmp_path / "src" / "toy_task" / "season_A" / "lerobot_v2.1" / "videos" / "chunk-000"
+                     / "observation.images.head_left" / "episode_000001.mp4").resolve()

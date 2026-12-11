@@ -1,0 +1,140 @@
+{
+ "_comment": "Unitree G1 with BrainCo hands, the G1_WBT_Brainco_* datasets of huggingface.co/unitreerobotics (LeRobot v3.0). Arms: observation.state.left_arm and right_arm, 7 each, radians, in the G1 model's joint order (shoulder pitch, roll, yaw, elbow, wrist roll, pitch, yaw); the dataset's info.json names the wrist joints yaw, roll, pitch, but only the model's order reproduces the dataset's own end-effector poses (left_ee_pose_gripper_torso: a fixed offset along the wrist, 0.0 deg spread). Waist: observation.state.waist_state_joint (yaw, roll, pitch); with it the chain from the pelvis reproduces left_ee_pose_gripper_base (rotation error 0.0 deg, position 1-5 mm). Fixed frame: the pelvis. Hands: observation.state.left_fig6d and right_fig6d, 6 values each, 1 = open (the dataset card says 0 = open, but every episode starts at 1). For the G1_WBT_* datasets of this layout; the G1_WBT_SMPL_* datasets store their joints differently. The robot videos are not used: LeRobot v3.0 keeps several episodes per video file. BrainCo values: thumb (metacarpal joint), thumb (proximal joint), index, middle, ring, little (the dataset card's order; fig6d = 1 - hand_state); joint = max * (1 - value), with Unitree's teleoperation maxima 1.52, 1.05 and 1.47 and its hardware-to-joint order (xr_teleoperate). Body, hands and fingertips: Unitree's G1 model with the BrainCo hands (unitree_ros, g1_with_brainco_hand); its left tip links end in _Link, its right ones do not.",
+ "name": "unitree_g1_wbt_brainco",
+ "source": "Unitree G1 WBT datasets",
+ "embodiment": "Unitree G1 with BrainCo hands",
+ "license": "Apache-2.0; Unitree Robotics (huggingface.co/unitreerobotics, G1_WBT_Brainco_* datasets)",
+ "urdf": {
+  "body": {
+   "url": "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/9f64f72886f224f1b9fb040aac9fa80c68864c99/robots/g1_with_brainco_hand/g1_29dof_mode_15_brainco_hand.urdf",
+   "sha256": "6ae8280de78808fe6105524785d5e904763caa1c012747cd072844e4b856e879"
+  }
+ },
+ "base_link": "pelvis",
+ "joints": [
+  {
+   "column": "observation.state.left_arm",
+   "names": [
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint"
+   ]
+  },
+  {
+   "column": "observation.state.right_arm",
+   "names": [
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint"
+   ]
+  },
+  {
+   "column": "observation.state.waist_state_joint",
+   "names": [
+    "waist_yaw_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint"
+   ]
+  },
+  {
+   "column": "observation.state.left_fig6d",
+   "names": [
+    "left_thumb_metacarpal_joint",
+    "left_thumb_proximal_joint",
+    "left_index_proximal_joint",
+    "left_middle_proximal_joint",
+    "left_ring_proximal_joint",
+    "left_pinky_proximal_joint"
+   ],
+   "scale": [
+    -1.52,
+    -1.05,
+    -1.47,
+    -1.47,
+    -1.47,
+    -1.47
+   ],
+   "offset": [
+    1.52,
+    1.05,
+    1.47,
+    1.47,
+    1.47,
+    1.47
+   ]
+  },
+  {
+   "column": "observation.state.right_fig6d",
+   "names": [
+    "right_thumb_metacarpal_joint",
+    "right_thumb_proximal_joint",
+    "right_index_proximal_joint",
+    "right_middle_proximal_joint",
+    "right_ring_proximal_joint",
+    "right_pinky_proximal_joint"
+   ],
+   "scale": [
+    -1.52,
+    -1.05,
+    -1.47,
+    -1.47,
+    -1.47,
+    -1.47
+   ],
+   "offset": [
+    1.52,
+    1.05,
+    1.47,
+    1.47,
+    1.47,
+    1.47
+   ]
+  }
+ ],
+ "hands": {
+  "left": {
+   "wrist": {
+    "urdf": "body",
+    "link": "left_base_link"
+   },
+   "fingers": {
+    "urdf": "body",
+    "wrist_link": "left_base_link",
+    "tips": [
+     "left_thumb_tip_Link",
+     "left_index_tip_Link",
+     "left_middle_tip_Link",
+     "left_ring_tip_Link",
+     "left_pinky_tip_Link"
+    ]
+   },
+   "axes": "auto"
+  },
+  "right": {
+   "wrist": {
+    "urdf": "body",
+    "link": "right_base_link"
+   },
+   "fingers": {
+    "urdf": "body",
+    "wrist_link": "right_base_link",
+    "tips": [
+     "right_thumb_tip",
+     "right_index_tip",
+     "right_middle_tip",
+     "right_ring_tip",
+     "right_pinky_tip"
+    ]
+   },
+   "axes": "auto"
+  }
+ }
+}
