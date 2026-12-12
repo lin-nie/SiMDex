@@ -3,10 +3,10 @@
     simdex search --pool POOL EPISODE.simdex.npz [--frame T] [--top 3] [--video result.mp4] [--json result.json]
 
 EPISODE is a file in SiMDex format (format/simdex_format_v0.1.md). It is checked first. The clip is
-frame T and the next 30 frames, one second (default: a moment where the hands clearly move; the output
-lists other such moments). Stage III runs when
-the pool has a flow cache (simdex flow cache) and the episode has a video. Prints the most similar human clips and
-writes a video of them next to the robot clip (default: simdex_result.mp4 in the current folder).
+frame T and the next 30 frames, one second (default: a moment where the hands clearly move; the
+output lists other such moments). Stage III runs when the pool has a flow cache (simdex flow cache)
+and the episode has a video. Prints the most similar human clips and writes a video of them next to
+the robot clip (default: simdex_result.mp4 in the current folder).
 """
 from __future__ import annotations
 
