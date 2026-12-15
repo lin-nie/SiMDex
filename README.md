@@ -148,7 +148,7 @@ simdex demo
   SharpaDex v1.0 from Hugging Face (one collection season).
 - It converts both to the SiMDex format and builds a small human pool, all in `~/simdex_demo` (`--out`
   to change it). This takes a few minutes (2 in our test with 8 cores, 48 s of it the download).
-- Then the demo page opens on http://127.0.0.1:7860 with a Sharpa Wave hand unscrewing a bottle cap
+- Then the demo page opens on `http://127.0.0.1:7860` with a Sharpa Wave hand unscrewing a bottle cap
   and the three most similar human clips, with the rank of each part of the motion.
 - Pick another frame or episode there, or upload your own episode: it is checked and searched in
   memory and not kept. Later starts skip the steps already done.
